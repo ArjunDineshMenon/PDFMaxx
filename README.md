@@ -192,6 +192,54 @@ npm run mobile:ios
 
 📖 **Detailed step-by-step instructions for publishing to Google Play and Apple App Store**: [**Mobile Deployment Guide (`MOBILE_GUIDE.md`)**](MOBILE_GUIDE.md)
 
+
+Features I plan on Implementing:
+
+1. Killer Features Competitors Put Behind Paywalls
+Visual "Click-to-Edit" PDF Editor (Canva-style)
+Right now most free tools only append text/stamps. Let users click directly on existing text blocks, move/resize images, draw freehand annotations, highlight/underline text, and insert shapes or checkmarks right on the rendered PDF canvas.
+True AES-256 Password Encryption & Removal
+Many browser tools only add metadata or fail on real encrypted PDFs. Integrating a WebAssembly build of qpdf (qpdf-wasm) gives you real cryptographic PDF encryption/decryption, linearization (fast web view), and deep PDF repair that matches desktop Adobe Acrobat.
+Smart "Target File Size" Compression (e.g., "Compress under 200 KB")
+Instead of just "Low / Medium / High", let users type an exact target size (like "< 500 KB for government/university portals"). PDFMaxx can binary-search DPI and JPEG quality automatically to hit just under that exact limit.
+Real Interactive Form Filler & Signer (with Saved Signatures)
+Auto-detect checkboxes, radio buttons, dropdowns, and text fields on any uploaded PDF so users can fill them directly on the preview, save their handwritten/typed signature locally in IndexedDB, and flatten the final PDF.
+
+
+2. Workflow & Automation Features (Nobody Else Has These Free)
+Visual Pipeline / Workflow Builder ("Recipes")
+Let users chain tools into a 1-click macro—for example: Scan/Images → OCR → Compress under 2MB → Add Watermark → Encrypt.
+Save custom workflows locally so repetitive office/school tasks take 1 click instead of 5 separate uploads.
+Local "Chat with PDF" & Semantic Search (100% Offline)
+Upgrade AI Summarizer/Translate using WebGPU / WebLLM or lightweight local embeddings (Transformers.js) so users can ask questions across a 100-page textbook or contract and get cited page-number answers with zero API keys and zero cloud data leaks.
+Visual Side-by-Side Diff (Pixel + Text Highlight)
+Upgrade Compare PDF to render two versions side-by-side with red/green visual highlights directly over changed words, numbers, or shifted diagrams—huge for legal contracts, assignments, and invoices.
+Split by Bookmarks / Blank Pages / Page Size
+Beyond page ranges, let users split a giant scanned packet automatically whenever a blank separator page or a top-level PDF bookmark/chapter appears.
+
+
+3. Batch & Power-User Upgrades
+ZIP Input Support (Drop a .zip directly)
+You already output .zip for batch conversions. Let users also drop a .zip folder in, auto-extract supported files inside, run a batch conversion/merge, and hand back the processed .zip.
+Batch Watermarking, Bates Numbering & Header/Footer Templates
+Lawyers, students, and businesses love Bates stamping (DOC-0001, DOC-0002 across 50 files) and dynamic variables like {filename}, {date}, {page} of {total} in headers/footers.
+Folder Watch / Right-Click Context Menu (Windows .exe)
+In the Windows desktop build, add a "Right-click any file → Open with PDFMaxx / Convert to PDF" shell integration, or a watched "Drop Folder" that auto-converts anything placed inside it.
+
+
+4. Mobile-First Features (Capacitor iOS/Android Edge)
+Multi-Page Edge-Detection Document Scanner
+Use the camera with automatic perspective cropping (4-corner drag), shadow removal, and contrast boosting (like CamScanner/Adobe Scan) straight into PDFMaxx—without CamScanner's watermarks or subscription.
+OS Share Sheet Target ("Open In / Share to PDFMaxx")
+Register PDFMaxx as a share target on Android/iOS so when someone receives a PDF, Word doc, or photo on WhatsApp, Gmail, or Files, they can tap Share → PDFMaxx to view, sign, compress, or convert it immediately.
+
+
+5. Trust & Polish That Wins Users Instantly
+Zero-Upload Privacy Badge + Live Network Monitor Proof
+Add a small "100% Offline / 0 Bytes Uploaded" indicator in the workspace header. Privacy-conscious users (lawyers, doctors, students, finance) will choose PDFMaxx over iLovePDF purely because sensitive files never leave their device.
+Local Recent History & File Vault (IndexedDB)
+Let users optionally keep their last 10 processed files in local browser/device storage for quick re-downloading or chaining, with a 1-click "Wipe All Local Data" button.
+
 ---
 
 ## 📄 License
