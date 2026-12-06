@@ -20,6 +20,7 @@
       // Tool specific interactive state
       signatureDataUrl: null,
       editCanvasDataUrl: null,
+      visualEdits: {}, // { [fileId]: { [pageNum]: [AnnotationObject, ...] } }
       formFields: [
         { id: 'f1', type: 'text', name: 'Full_Name', label: 'Full Name', value: 'Aarav Krishnan' },
         { id: 'f2', type: 'text', name: 'Department', label: 'Department / Role', value: 'Product Engineering' },
@@ -28,3 +29,4 @@
       ],
       cameraStream: null
     };
+    window.state = state;

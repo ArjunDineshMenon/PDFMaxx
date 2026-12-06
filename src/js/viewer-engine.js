@@ -222,6 +222,21 @@
           if (toolEl) toolEl.click();
         });
       }
+
+      const editPdfBtn = document.getElementById('omniEditPdfBtn');
+      if (editPdfBtn) {
+        editPdfBtn.addEventListener('click', async () => {
+          const curFile = state.file;
+          const curPage = state.page || 1;
+          this.close();
+          if (curFile && window.PDFMaxxEditor) {
+            if (typeof window.openToolWorkspace === 'function') {
+              await window.openToolWorkspace('edit-pdf', true);
+            }
+            window.PDFMaxxEditor.open(curFile, curPage);
+          }
+        });
+      }
     },
 
     open(fileObj, options = {}) {
@@ -250,6 +265,11 @@
       document.getElementById('omniFileSize').textContent = formatBytes(fileObj.size || (fileObj.bytes ? fileObj.bytes.length : 0));
       const badge = document.getElementById('omniFormatBadge');
       if (badge) badge.textContent = (fileObj.ext || state.fileType).toUpperCase();
+
+      const editPdfBtn = document.getElementById('omniEditPdfBtn');
+      if (editPdfBtn) {
+        editPdfBtn.classList.toggle('hidden', state.fileType !== 'pdf');
+      }
 
       const searchInp = document.getElementById('omniSearchInput');
       if (searchInp) searchInp.value = '';

@@ -1,5 +1,5 @@
 // PDFMaxx — Offline Progressive Web App (PWA) Service Worker
-const CACHE_NAME = 'pdfmaxx-cache-v3';
+const CACHE_NAME = 'pdfmaxx-cache-v5';
 
 const PRECACHE_ASSETS = [
   './',
@@ -10,6 +10,7 @@ const PRECACHE_ASSETS = [
   './js/state.js',
   './js/pdf-engine.js',
   './js/viewer-engine.js',
+  './js/pdf-editor.js',
   './js/processor.js',
   './js/ui.js',
   './icons/icon-192.png',

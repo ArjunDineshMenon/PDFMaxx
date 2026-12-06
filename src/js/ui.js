@@ -260,8 +260,12 @@
 
       renderFileQueue();
       renderLivePreviewStage();
+      if (typeof updateEditPdfStatusBanner === 'function') updateEditPdfStatusBanner();
       if (!silent) {
         showToast(`Loaded sample file(s) for ${tool.title}`, tool.color);
+        if (tool.id === 'edit-pdf' && state.files[0] && window.PDFMaxxEditor) {
+          setTimeout(() => window.PDFMaxxEditor.open(state.files[0], 1), 150);
+        }
       }
     }
 
@@ -807,40 +811,69 @@
         case 'edit-pdf':
           box.innerHTML = `
             <div class="space-y-3 text-xs">
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <div class="sm:col-span-2">
-                  <label class="block font-semibold mb-1">Annotation Text to Add</label>
-                  <input id="optEditText" type="text" value="APPROVED FOR RELEASE — OCT 2026" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-gray-800 border border-slate-200 dark:border-gray-700 font-semibold" />
+              <div class="p-3.5 rounded-2xl bg-violet-50 dark:bg-violet-950/40 border border-violet-200 dark:border-violet-800 text-violet-900 dark:text-violet-200 flex flex-col sm:flex-row items-center justify-between gap-3">
+                <div class="space-y-1 text-center sm:text-left">
+                  <div class="flex items-center justify-center sm:justify-start gap-2">
+                    <span class="font-extrabold text-sm">Visual Click-to-Edit PDF Studio</span>
+                    <span id="editPdfStatusBadge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-600/15 text-violet-700 dark:text-violet-300">Canva-style Editor</span>
+                  </div>
+                  <span class="text-[11px] opacity-85 block">Click existing text to edit in place, move/resize images, draw freehand ink, highlight, underline &amp; insert shapes or checkmarks right on the page.</span>
                 </div>
-                <div>
-                  <label class="block font-semibold mb-1">Font Size (pt)</label>
-                  <input id="optEditFontSize" type="number" value="16" min="8" max="48" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-gray-800 border border-slate-200 dark:border-gray-700" />
-                </div>
+                <button id="openPdfStudioBtn" type="button" class="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs shrink-0 shadow flex items-center gap-1.5 transition-colors">
+                  <span>✏️ Open Visual PDF Studio</span>
+                </button>
               </div>
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <div>
-                  <label class="block font-semibold mb-1">Annotation Color</label>
-                  <input id="optEditColor" type="color" value="#7C3AED" class="w-full h-9 rounded-xl bg-slate-50 dark:bg-gray-800 border border-slate-200 dark:border-gray-700 cursor-pointer p-1" />
+              <details class="rounded-xl border border-slate-200 dark:border-gray-700 bg-slate-50/70 dark:bg-gray-800/40 p-2.5">
+                <summary class="cursor-pointer font-semibold text-slate-600 dark:text-slate-300">Quick Stamp / Banner Fallback (optional)</summary>
+                <div class="mt-3 space-y-2.5">
+                  <label class="flex items-center gap-2 font-semibold text-slate-700 dark:text-slate-200">
+                    <input id="optEditUseFallback" type="checkbox" class="rounded text-violet-600" />
+                    <span>Apply Quick Banner Stamp instead of launching Visual Studio when clicking "Edit PDF Now"</span>
+                  </label>
+                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <div class="sm:col-span-2">
+                      <label class="block font-semibold mb-1">Annotation Text to Add</label>
+                      <input id="optEditText" type="text" value="APPROVED FOR RELEASE — OCT 2026" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-gray-800 border border-slate-200 dark:border-gray-700 font-semibold" />
+                    </div>
+                    <div>
+                      <label class="block font-semibold mb-1">Font Size (pt)</label>
+                      <input id="optEditFontSize" type="number" value="16" min="8" max="48" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-gray-800 border border-slate-200 dark:border-gray-700" />
+                    </div>
+                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <div>
+                      <label class="block font-semibold mb-1">Annotation Color</label>
+                      <input id="optEditColor" type="color" value="#7C3AED" class="w-full h-9 rounded-xl bg-white dark:bg-gray-800 border border-slate-200 dark:border-gray-700 cursor-pointer p-1" />
+                    </div>
+                    <div>
+                      <label class="block font-semibold mb-1">Shape Overlay</label>
+                      <select id="optEditShape" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-gray-800 border border-slate-200 dark:border-gray-700">
+                        <option value="banner">Framed Callout Box</option>
+                        <option value="highlight">Yellow Highlight Bar</option>
+                        <option value="none">Text Only (No Shape)</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label class="block font-semibold mb-1">Vertical Position</label>
+                      <select id="optEditPos" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-gray-800 border border-slate-200 dark:border-gray-700">
+                        <option value="top">Top Margin (Y: 705)</option>
+                        <option value="middle">Center Page (Y: 400)</option>
+                        <option value="bottom">Bottom Stamp (Y: 85)</option>
+                      </select>
+                    </div>
+                  </div>
                 </div>
-                <div>
-                  <label class="block font-semibold mb-1">Shape Overlay</label>
-                  <select id="optEditShape" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-gray-800 border border-slate-200 dark:border-gray-700">
-                    <option value="banner">Framed Callout Box</option>
-                    <option value="highlight">Yellow Highlight Bar</option>
-                    <option value="none">Text Only (No Shape)</option>
-                  </select>
-                </div>
-                <div>
-                  <label class="block font-semibold mb-1">Vertical Position</label>
-                  <select id="optEditPos" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-gray-800 border border-slate-200 dark:border-gray-700">
-                    <option value="top">Top Margin (Y: 705)</option>
-                    <option value="middle">Center Page (Y: 400)</option>
-                    <option value="bottom">Bottom Stamp (Y: 85)</option>
-                  </select>
-                </div>
-              </div>
+              </details>
             </div>
           `;
+          document.getElementById('openPdfStudioBtn')?.addEventListener('click', () => {
+            if (state.files.length > 0 && window.PDFMaxxEditor) {
+              window.PDFMaxxEditor.open(state.files[0], 1);
+            } else {
+              showToast('Upload a PDF or click "Load Sample File" first!', '#7C3AED');
+            }
+          });
+          updateEditPdfStatusBanner();
           break;
 
         case 'pdf-to-jpg':
@@ -1584,14 +1617,18 @@
             ? f.pagesData[p.num - 1].plainText.slice(0, 90)
             : '';
 
+          const pageEditsCount = (state.visualEdits && state.visualEdits[f.id] && state.visualEdits[f.id][p.num])
+            ? state.visualEdits[f.id][p.num].length
+            : 0;
+
           cardsHtml.push(`
-            <div class="relative group bg-white dark:bg-gray-900 rounded-xl border border-slate-200 dark:border-gray-700 p-2.5 shadow-sm flex flex-col justify-between text-left transition-transform" style="transform: rotate(${p.rotation}deg);">
+            <div class="relative group bg-white dark:bg-gray-900 rounded-xl border ${pageEditsCount > 0 ? 'border-violet-500 ring-1 ring-violet-500/30' : 'border-slate-200 dark:border-gray-700'} p-2.5 shadow-sm flex flex-col justify-between text-left transition-transform" style="transform: rotate(${p.rotation}deg);">
               ${cropOverlay}
               ${wmOverlay}
               <div>
                 <div class="flex items-center justify-between text-[10px] font-mono text-slate-400 mb-1">
                   <span class="font-bold text-slate-700 dark:text-slate-200">Page ${p.num}</span>
-                  <span>${p.rotation ? p.rotation + '°' : ''}</span>
+                  <span>${pageEditsCount > 0 ? `<span class="px-1.5 py-0.5 rounded bg-violet-600 text-white font-sans font-bold text-[9px]">${pageEditsCount} edit${pageEditsCount > 1 ? 's' : ''}</span>` : (p.rotation ? p.rotation + '°' : '')}</span>
                 </div>
                 ${(p.thumbDataUrl || f.imageUrl)
                   ? `<img src="${p.thumbDataUrl || f.imageUrl}" alt="Page ${p.num}" class="w-full h-28 object-contain bg-white rounded border border-slate-100 dark:border-gray-800" />`
@@ -1613,6 +1650,7 @@
                   <button type="button" data-page-right="${fIdx}:${pIdx}" class="px-1 py-0.5 rounded bg-slate-100 dark:bg-gray-800 hover:bg-slate-200 font-bold" title="Move Page Later">→</button>
                 </div>
                 <div class="flex items-center gap-1">
+                  ${f.ext === 'pdf' ? `<button type="button" data-page-edit="${fIdx}:${pIdx}" class="px-1.5 py-0.5 rounded bg-violet-50 dark:bg-violet-950/60 text-violet-600 dark:text-violet-400 font-bold" title="Edit Page in Visual PDF Studio">✏️</button>` : ''}
                   <button type="button" data-page-view="${fIdx}:${pIdx}" class="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 font-bold" title="Inspect Page in Omni Viewer">👁</button>
                   <button type="button" data-page-rot="${fIdx}:${pIdx}" class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-gray-800 hover:bg-slate-200 font-bold" title="Rotate Page 90°">↻</button>
                   ${activePagesCount > 1 ? `<button type="button" data-page-del="${fIdx}:${pIdx}" class="px-1.5 py-0.5 rounded bg-rose-50 dark:bg-rose-950/60 text-rose-600 font-bold" title="Delete Page">✕</button>` : ''}
@@ -1623,7 +1661,29 @@
         });
       });
 
-      stage.innerHTML = `<div class="w-full grid grid-cols-2 sm:grid-cols-3 gap-2.5">${cardsHtml.join('')}</div>`;
+      const editStudioBanner = (tool.id === 'edit-pdf' && state.files[0]?.ext === 'pdf')
+        ? `<div class="w-full mb-2.5 p-2.5 rounded-xl bg-violet-600/10 border border-violet-400/40 flex items-center justify-between gap-2 text-xs">
+             <span class="font-semibold text-violet-800 dark:text-violet-200">Click any page's ✏️ button to edit text, images, ink &amp; shapes</span>
+             <button type="button" id="stageOpenStudioBtn" class="px-3 py-1 rounded-lg bg-violet-600 hover:bg-violet-700 text-white font-bold text-[11px] shrink-0">Open Studio</button>
+           </div>`
+        : '';
+
+      stage.innerHTML = `${editStudioBanner}<div class="w-full grid grid-cols-2 sm:grid-cols-3 gap-2.5">${cardsHtml.join('')}</div>`;
+
+      document.getElementById('stageOpenStudioBtn')?.addEventListener('click', () => {
+        if (state.files[0] && window.PDFMaxxEditor) {
+          window.PDFMaxxEditor.open(state.files[0], 1);
+        }
+      });
+
+      stage.querySelectorAll('[data-page-edit]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const [fIdx, pIdx] = btn.getAttribute('data-page-edit').split(':').map(Number);
+          if (state.files[fIdx] && window.PDFMaxxEditor) {
+            window.PDFMaxxEditor.open(state.files[fIdx], pIdx + 1);
+          }
+        });
+      });
 
       stage.querySelectorAll('[data-page-view]').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -2195,7 +2255,31 @@
       await state.inspectPromise;
       renderFileQueue();
       renderLivePreviewStage();
+      updateEditPdfStatusBanner();
       showToast(`Loaded ${fileList.length} file(s) (${state.files.reduce((a, b) => a + (b.pageCount || 1), 0)} pages) into ${tool.title}`, tool.color);
+      if (tool.id === 'edit-pdf' && state.files[0] && state.files[0].ext === 'pdf' && window.PDFMaxxEditor) {
+        setTimeout(() => window.PDFMaxxEditor.open(state.files[0], 1), 150);
+      }
     }
+
+    function updateEditPdfStatusBanner() {
+      const badge = document.getElementById('editPdfStatusBadge');
+      if (!badge || !state.files[0]) return;
+      const editsMap = (state.visualEdits && state.visualEdits[state.files[0].id]) || {};
+      const totalEdits = Object.values(editsMap).reduce((sum, arr) => sum + (arr ? arr.length : 0), 0);
+      const editedPages = Object.keys(editsMap).filter(k => editsMap[k] && editsMap[k].length > 0).length;
+      if (totalEdits > 0) {
+        badge.textContent = `${totalEdits} edit${totalEdits > 1 ? 's' : ''} on ${editedPages} page${editedPages > 1 ? 's' : ''}`;
+        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white';
+      } else {
+        badge.textContent = 'Canva-style Editor';
+        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-600/15 text-violet-700 dark:text-violet-300';
+      }
+    }
+
+    window.renderLivePreviewStage = renderLivePreviewStage;
+    window.openToolWorkspace = openToolWorkspace;
+    window.executeActiveTool = executeActiveTool;
+    window.updateEditPdfStatusBanner = updateEditPdfStatusBanner;
 
     window.addEventListener('DOMContentLoaded', initApp);

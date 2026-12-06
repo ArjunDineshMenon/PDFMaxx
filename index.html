@@ -668,6 +668,9 @@ html.dark #omniViewportStage {
       </div>
 
       <div class="flex items-center gap-2">
+        <button id="omniEditPdfBtn" type="button" class="hidden px-3 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs shadow flex items-center gap-1.5 transition-colors">
+          <span>✏️ Edit in Studio</span>
+        </button>
         <button id="omniConvertShortcutBtn" type="button" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow flex items-center gap-1.5 transition-colors">
           <span>Convert in PDFMaxx</span>
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
@@ -675,6 +678,150 @@ html.dark #omniViewportStage {
       </div>
     </footer>
 
+  </div>
+
+  <!-- Canva-Style Visual "Click-to-Edit" PDF Studio Modal -->
+  <div id="pdfEditorModal" class="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-sm hidden flex-col select-none">
+    <!-- Top Studio Header & Contextual Formatting Bar -->
+    <header class="bg-white dark:bg-gray-900 border-b border-slate-200 dark:border-gray-800 px-3 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span class="px-2 py-0.5 rounded-md bg-violet-600 text-white text-[10px] font-bold uppercase tracking-wider shrink-0">PDF Studio</span>
+        <span id="pdfEdFileName" class="font-bold text-xs sm:text-sm text-slate-900 dark:text-white truncate max-w-[160px] sm:max-w-xs">document.pdf</span>
+        <div class="flex items-center gap-1 ml-1">
+          <button id="pdfEdUndoBtn" type="button" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-gray-800 hover:bg-slate-200 disabled:opacity-40 text-xs font-bold" title="Undo (Ctrl+Z)">↶</button>
+          <button id="pdfEdRedoBtn" type="button" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-gray-800 hover:bg-slate-200 disabled:opacity-40 text-xs font-bold" title="Redo (Ctrl+Y)">↷</button>
+        </div>
+      </div>
+
+      <!-- Contextual Style Controls -->
+      <div class="flex flex-wrap items-center gap-1.5 text-xs">
+        <select id="pdfEdFontFamily" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-gray-800 border border-slate-200 dark:border-gray-700 text-xs font-medium" title="Font Family">
+          <option value="Helvetica">Helvetica / Sans</option>
+          <option value="Times">Times / Serif</option>
+          <option value="Courier">Courier / Mono</option>
+        </select>
+        <input id="pdfEdFontSize" type="number" min="6" max="72" value="16" class="w-14 px-2 py-1 rounded-lg bg-slate-100 dark:bg-gray-800 border border-slate-200 dark:border-gray-700 text-xs font-mono" title="Font Size (pt)" />
+        <button id="pdfEdBoldBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-gray-800 border border-slate-200 dark:border-gray-700 font-extrabold" title="Bold">B</button>
+        <button id="pdfEdItalicBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-gray-800 border border-slate-200 dark:border-gray-700 italic font-serif font-bold" title="Italic">I</button>
+        <label class="flex items-center gap-1 px-1.5 py-0.5 rounded-lg bg-slate-100 dark:bg-gray-800 border border-slate-200 dark:border-gray-700 cursor-pointer" title="Text / Stroke Color">
+          <span class="text-[10px] font-semibold text-slate-500">Ink</span>
+          <input id="pdfEdColor" type="color" value="#1E293B" class="w-5 h-5 rounded cursor-pointer bg-transparent border-0 p-0" />
+        </label>
+        <label class="flex items-center gap-1 px-1.5 py-0.5 rounded-lg bg-slate-100 dark:bg-gray-800 border border-slate-200 dark:border-gray-700 cursor-pointer" title="Highlight / Fill Color">
+          <span class="text-[10px] font-semibold text-slate-500">Fill</span>
+          <input id="pdfEdFillColor" type="color" value="#FEF08A" class="w-5 h-5 rounded cursor-pointer bg-transparent border-0 p-0" />
+        </label>
+        <select id="pdfEdStrokeWidth" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-gray-800 border border-slate-200 dark:border-gray-700 text-xs font-mono" title="Stroke Thickness">
+          <option value="1">1px</option>
+          <option value="2">2px</option>
+          <option value="3" selected>3px</option>
+          <option value="5">5px</option>
+          <option value="8">8px</option>
+        </select>
+        <button id="pdfEdDeleteSelectedBtn" type="button" class="hidden px-2.5 py-1 rounded-lg bg-rose-100 dark:bg-rose-950/60 text-rose-600 font-bold hover:bg-rose-200" title="Delete Selected (Del)">🗑 Delete</button>
+      </div>
+
+      <!-- Actions -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="pdfEdSaveStayBtn" type="button" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-gray-800 hover:bg-slate-200 text-slate-700 dark:text-slate-200 text-xs font-bold">
+          Save &amp; Close
+        </button>
+        <button id="pdfEdApplyExportBtn" type="button" class="px-3.5 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold shadow-md flex items-center gap-1.5">
+          <span>Apply &amp; Export PDF</span>
+        </button>
+        <button id="pdfEdCloseBtn" type="button" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40" title="Close">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Studio Body: Left Canva-Style Toolbar + Center Canvas -->
+    <div class="flex-1 flex overflow-hidden">
+      <!-- Left Tool Dock -->
+      <aside class="w-16 sm:w-44 bg-white dark:bg-gray-900 border-r border-slate-200 dark:border-gray-800 p-2 flex flex-col gap-1 overflow-y-auto custom-scrollbar shrink-0 text-xs">
+        <button data-ed-tool="select" type="button" class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl font-semibold transition-all text-left" title="Select, Move & Resize">
+          <span class="text-base shrink-0">↖️</span><span class="hidden sm:inline">Select / Move</span>
+        </button>
+        <button data-ed-tool="edit-text" type="button" class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl font-semibold transition-all text-left" title="Click Existing PDF Text to Edit">
+          <span class="text-base shrink-0">✏️</span><span class="hidden sm:inline">Edit Text</span>
+        </button>
+        <button data-ed-tool="text" type="button" class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl font-semibold transition-all text-left" title="Add New Text Box">
+          <span class="text-base font-serif font-bold shrink-0">T</span><span class="hidden sm:inline">Add Text</span>
+        </button>
+        <button data-ed-tool="image" type="button" class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl font-semibold transition-all text-left" title="Insert Image (PNG/JPG)">
+          <span class="text-base shrink-0">🖼️</span><span class="hidden sm:inline">Add Image</span>
+        </button>
+        <input id="pdfEdImageInput" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" />
+
+        <div class="my-1 border-t border-slate-200 dark:border-gray-800"></div>
+
+        <button data-ed-tool="draw" type="button" class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl font-semibold transition-all text-left" title="Freehand Draw">
+          <span class="text-base shrink-0">🖊️</span><span class="hidden sm:inline">Freehand Draw</span>
+        </button>
+        <button data-ed-tool="highlight" type="button" class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl font-semibold transition-all text-left" title="Highlight Text">
+          <span class="text-base shrink-0">🖍️</span><span class="hidden sm:inline">Highlight</span>
+        </button>
+        <button data-ed-tool="underline" type="button" class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl font-semibold transition-all text-left" title="Underline Text">
+          <span class="text-base underline font-bold shrink-0">U</span><span class="hidden sm:inline">Underline</span>
+        </button>
+        <button data-ed-tool="strike" type="button" class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl font-semibold transition-all text-left" title="Strikethrough Text">
+          <span class="text-base line-through font-bold shrink-0">S</span><span class="hidden sm:inline">Strikethrough</span>
+        </button>
+
+        <div class="my-1 border-t border-slate-200 dark:border-gray-800"></div>
+
+        <button data-ed-tool="rect" type="button" class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl font-semibold transition-all text-left" title="Rectangle">
+          <span class="text-base shrink-0">▭</span><span class="hidden sm:inline">Rectangle</span>
+        </button>
+        <button data-ed-tool="circle" type="button" class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl font-semibold transition-all text-left" title="Circle / Ellipse">
+          <span class="text-base shrink-0">◯</span><span class="hidden sm:inline">Circle</span>
+        </button>
+        <button data-ed-tool="line" type="button" class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl font-semibold transition-all text-left" title="Straight Line">
+          <span class="text-base shrink-0">╱</span><span class="hidden sm:inline">Line</span>
+        </button>
+        <button data-ed-tool="arrow" type="button" class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl font-semibold transition-all text-left" title="Arrow">
+          <span class="text-base shrink-0">➔</span><span class="hidden sm:inline">Arrow</span>
+        </button>
+
+        <div class="my-1 border-t border-slate-200 dark:border-gray-800"></div>
+
+        <button data-ed-tool="check" type="button" class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl font-semibold transition-all text-left" title="Insert Checkmark">
+          <span class="text-base text-emerald-600 font-bold shrink-0">✓</span><span class="hidden sm:inline">Checkmark</span>
+        </button>
+        <button data-ed-tool="cross" type="button" class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl font-semibold transition-all text-left" title="Insert Cross">
+          <span class="text-base text-rose-600 font-bold shrink-0">✕</span><span class="hidden sm:inline">Cross Mark</span>
+        </button>
+        <button id="pdfEdStampBtn" type="button" class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl font-semibold transition-all text-left text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-gray-800" title="Insert Custom Stamp">
+          <span class="text-base shrink-0">🏷️</span><span class="hidden sm:inline">Stamp</span>
+        </button>
+        <button data-ed-tool="whiteout" type="button" class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl font-semibold transition-all text-left" title="Whiteout / Cover Area">
+          <span class="text-base shrink-0">⬜</span><span class="hidden sm:inline">Whiteout</span>
+        </button>
+      </aside>
+
+      <!-- Center Interactive Canvas Stage -->
+      <main class="flex-1 overflow-auto bg-[#525659] dark:bg-[#1e1e1e] p-4 sm:p-8 flex flex-col items-center custom-scrollbar">
+        <div id="pdfEdPageWrapper" class="relative bg-white shadow-2xl shrink-0" style="touch-action: none;">
+          <canvas id="pdfEdBgCanvas" class="block pointer-events-none"></canvas>
+          <div id="pdfEdOverlayLayer" class="absolute inset-0 overflow-hidden"></div>
+        </div>
+      </main>
+    </div>
+
+    <!-- Bottom Status & Page Bar -->
+    <footer class="h-11 px-4 bg-white dark:bg-gray-900 border-t border-slate-200 dark:border-gray-800 flex items-center justify-between text-xs shrink-0">
+      <div class="flex items-center gap-2">
+        <button id="pdfEdPrevPageBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-gray-800 hover:bg-slate-200 font-bold">◀</button>
+        <span id="pdfEdPageCounter" class="font-mono font-semibold text-slate-700 dark:text-slate-200">Page 1 / 1</span>
+        <button id="pdfEdNextPageBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-gray-800 hover:bg-slate-200 font-bold">▶</button>
+      </div>
+      <span id="pdfEdToolHint" class="hidden md:inline text-slate-500 dark:text-slate-400 truncate max-w-xl"></span>
+      <div class="flex items-center gap-1.5">
+        <button id="pdfEdZoomOutBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-gray-800 hover:bg-slate-200 font-bold">−</button>
+        <span id="pdfEdZoomLabel" class="font-mono font-semibold w-12 text-center">100%</span>
+        <button id="pdfEdZoomInBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-gray-800 hover:bg-slate-200 font-bold">+</button>
+      </div>
+    </footer>
   </div>
 
   <!-- Toast Notification -->
@@ -833,14 +980,14 @@ html.dark #omniViewportStage {
       },
       {
         id: 'edit-pdf',
-        title: 'Edit PDF',
-        desc: 'Add text, images, shapes or freehand annotations to a PDF document. Edit the size, font, and color of the added content.',
+        title: 'Edit PDF (Visual Studio)',
+        desc: 'Canva-style Click-to-Edit PDF Studio: edit existing text in place, move/resize images, draw freehand, highlight, underline & add shapes or checkmarks.',
         category: 'Edit & Annotate',
         color: '#7C3AED', // Vivid Violet
         badgeBg: 'rgba(124, 58, 237, 0.12)',
         accept: '.pdf',
         multiple: true,
-        isNew: false,
+        isNew: true,
         icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/>'
       },
       {
@@ -1143,6 +1290,7 @@ html.dark #omniViewportStage {
       // Tool specific interactive state
       signatureDataUrl: null,
       editCanvasDataUrl: null,
+      visualEdits: {}, // { [fileId]: { [pageNum]: [AnnotationObject, ...] } }
       formFields: [
         { id: 'f1', type: 'text', name: 'Full_Name', label: 'Full Name', value: 'Aarav Krishnan' },
         { id: 'f2', type: 'text', name: 'Department', label: 'Department / Role', value: 'Product Engineering' },
@@ -1151,6 +1299,7 @@ html.dark #omniViewportStage {
       ],
       cameraStream: null
     };
+    window.state = state;
 
 
 /**
@@ -2179,6 +2328,21 @@ html.dark #omniViewportStage {
           if (toolEl) toolEl.click();
         });
       }
+
+      const editPdfBtn = document.getElementById('omniEditPdfBtn');
+      if (editPdfBtn) {
+        editPdfBtn.addEventListener('click', async () => {
+          const curFile = state.file;
+          const curPage = state.page || 1;
+          this.close();
+          if (curFile && window.PDFMaxxEditor) {
+            if (typeof window.openToolWorkspace === 'function') {
+              await window.openToolWorkspace('edit-pdf', true);
+            }
+            window.PDFMaxxEditor.open(curFile, curPage);
+          }
+        });
+      }
     },
 
     open(fileObj, options = {}) {
@@ -2207,6 +2371,11 @@ html.dark #omniViewportStage {
       document.getElementById('omniFileSize').textContent = formatBytes(fileObj.size || (fileObj.bytes ? fileObj.bytes.length : 0));
       const badge = document.getElementById('omniFormatBadge');
       if (badge) badge.textContent = (fileObj.ext || state.fileType).toUpperCase();
+
+      const editPdfBtn = document.getElementById('omniEditPdfBtn');
+      if (editPdfBtn) {
+        editPdfBtn.classList.toggle('hidden', state.fileType !== 'pdf');
+      }
 
       const searchInp = document.getElementById('omniSearchInput');
       if (searchInp) searchInp.value = '';
@@ -3425,6 +3594,1120 @@ html.dark #omniViewportStage {
 
 
 /**
+ * PDFMaxx — Visual "Click-to-Edit" PDF Studio (Canva-style)
+ * Supports:
+ *  - Click-to-edit existing PDF text blocks (auto-whiteout + inline editable replacement)
+ *  - Add & format new text boxes (font, size, bold, italic, color)
+ *  - Insert, drag & resize images (PNG/JPG)
+ *  - Freehand ink drawing (mouse & touch)
+ *  - Highlight, underline, strikethrough & whiteout eraser
+ *  - Shapes (rectangle, circle, line, arrow) & Checkmarks/Stamps
+ *  - Undo / Redo history & 100% client-side pdf-lib export
+ */
+(function(window) {
+  'use strict';
+
+  const editorState = {
+    isOpen: false,
+    file: null,
+    pdfDoc: null,
+    currentPage: 1,
+    totalPages: 1,
+    zoom: 1.0,
+    pageWidthPt: 612,
+    pageHeightPt: 792,
+    activeTool: 'select', // select | edit-text | text | highlight | underline | strike | draw | rect | circle | line | arrow | check | cross | whiteout | image
+    selectedId: null,
+    editingTextId: null,
+    // Per-page annotations: { [pageNum]: [AnnotationObject, ...] }
+    annotationsByPage: {},
+    history: [],
+    historyIndex: -1,
+    // Tool styling defaults
+    style: {
+      fontFamily: 'Helvetica',
+      fontSize: 16,
+      bold: false,
+      italic: false,
+      color: '#1E293B',
+      fillColor: '#FEF08A',
+      strokeWidth: 3,
+      opacity: 1.0
+    },
+    // Interaction tracking
+    dragMode: null, // 'move' | 'resize' | 'draw' | 'create-box' | 'create-line'
+    dragStartPt: null,
+    dragOrigAnn: null,
+    resizeHandle: null,
+    activeDrawPoints: [],
+    tempBoxEl: null,
+    existingTextBlocks: [], // Cached text blocks for current page
+    rendering: false
+  };
+
+  function uid() {
+    return 'ann_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+  }
+
+  function cloneAnnotations(map) {
+    return JSON.parse(JSON.stringify(map));
+  }
+
+  function clamp(val, min, max) {
+    return Math.max(min, Math.min(max, val));
+  }
+
+  function getPageAnns(pageNum = editorState.currentPage) {
+    if (!editorState.annotationsByPage[pageNum]) {
+      editorState.annotationsByPage[pageNum] = [];
+    }
+    return editorState.annotationsByPage[pageNum];
+  }
+
+  function pushHistory() {
+    editorState.history = editorState.history.slice(0, editorState.historyIndex + 1);
+    editorState.history.push(cloneAnnotations(editorState.annotationsByPage));
+    if (editorState.history.length > 40) editorState.history.shift();
+    editorState.historyIndex = editorState.history.length - 1;
+    updateUndoRedoButtons();
+  }
+
+  function updateUndoRedoButtons() {
+    const undoBtn = document.getElementById('pdfEdUndoBtn');
+    const redoBtn = document.getElementById('pdfEdRedoBtn');
+    if (undoBtn) undoBtn.disabled = editorState.historyIndex <= 0;
+    if (redoBtn) redoBtn.disabled = editorState.historyIndex >= editorState.history.length - 1;
+  }
+
+  function getAppState() {
+    return window.state || (typeof state !== 'undefined' ? state : null);
+  }
+
+  function rgbToHex(r, g, b) {
+    return '#' + [r, g, b].map(v => clamp(Math.round(v), 0, 255).toString(16).padStart(2, '0')).join('');
+  }
+
+  // Sample background pixel near a text block on the rendered PDF canvas for seamless whiteout
+  function sampleBgColorAt(xPt, yPt) {
+    try {
+      const bgCanvas = document.getElementById('pdfEdBgCanvas');
+      if (!bgCanvas) return '#FFFFFF';
+      const ctx = bgCanvas.getContext('2d');
+      const dpr = bgCanvas.width / Math.max(1, editorState.pageWidthPt * editorState.zoom);
+      const px = clamp(Math.round((xPt - 3) * editorState.zoom * dpr), 0, bgCanvas.width - 1);
+      const py = clamp(Math.round((yPt - 2) * editorState.zoom * dpr), 0, bgCanvas.height - 1);
+      const data = ctx.getImageData(px, py, 1, 1).data;
+      return rgbToHex(data[0], data[1], data[2]);
+    } catch (e) {
+      return '#FFFFFF';
+    }
+  }
+
+  // Group pdf.js text items directly from the PDF page into clickable text lines
+  async function extractClickableTextBlocks(page, baseVp) {
+    try {
+      const textContent = await page.getTextContent();
+      const raw = [];
+      for (const item of textContent.items) {
+        if (!item.str || !item.str.trim()) continue;
+        const tx = window.pdfjsLib.Util.transform(baseVp.transform, item.transform);
+        // tx[0],tx[1],tx[2],tx[3],tx[4],tx[5] in viewport (top-left origin)
+        const fontH = Math.max(8, Math.hypot(tx[2], tx[3]) || Math.abs(item.height) || 12);
+        const x = tx[4];
+        const baselineY = tx[5];
+        const topY = baselineY - fontH * 0.85;
+        const w = Math.max(6, (item.width || item.str.length * fontH * 0.5) * baseVp.scale);
+        raw.push({
+          text: item.str,
+          x,
+          y: topY,
+          baselineY,
+          w,
+          h: fontH * 1.25,
+          fontSize: Math.round(fontH * 10) / 10
+        });
+      }
+
+      raw.sort((a, b) => {
+        if (Math.abs(a.baselineY - b.baselineY) > 4.5) return a.baselineY - b.baselineY;
+        return a.x - b.x;
+      });
+
+      const blocks = [];
+      let cur = null;
+      for (const it of raw) {
+        if (cur && Math.abs(cur.baselineY - it.baselineY) <= 4.5 && (it.x - (cur.x + cur.w)) <= it.fontSize * 1.5) {
+          const gap = it.x - (cur.x + cur.w);
+          cur.text += (gap > it.fontSize * 0.18 ? ' ' : '') + it.text;
+          cur.w = Math.max(cur.w, (it.x + it.w) - cur.x);
+          cur.fontSize = Math.max(cur.fontSize, it.fontSize);
+          cur.h = Math.max(cur.h, it.h);
+        } else {
+          if (cur) blocks.push(cur);
+          cur = {
+            id: 'orig_' + page.pageNumber + '_' + blocks.length,
+            baselineY: it.baselineY,
+            x: it.x,
+            y: it.y,
+            w: it.w,
+            h: it.h,
+            fontSize: it.fontSize,
+            text: it.text
+          };
+        }
+      }
+      if (cur) blocks.push(cur);
+      return blocks;
+    } catch (err) {
+      return [];
+    }
+  }
+
+  const PdfEditor = {
+    init() {
+      this.bindEvents();
+    },
+
+    bindEvents() {
+      const closeBtn = document.getElementById('pdfEdCloseBtn');
+      if (closeBtn) closeBtn.addEventListener('click', () => this.close(false));
+
+      const applyBtn = document.getElementById('pdfEdApplyExportBtn');
+      if (applyBtn) applyBtn.addEventListener('click', () => this.applyAndExport());
+
+      const saveBtn = document.getElementById('pdfEdSaveStayBtn');
+      if (saveBtn) saveBtn.addEventListener('click', () => {
+        this.syncEditsToState();
+        if (window.showToast) window.showToast('Edits saved to workspace! Click "Edit PDF Now" when ready to export.', '#7C3AED');
+        this.close(false);
+      });
+
+      // Tool buttons
+      document.querySelectorAll('[data-ed-tool]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const t = btn.getAttribute('data-ed-tool');
+          if (t === 'image') {
+            document.getElementById('pdfEdImageInput')?.click();
+            return;
+          }
+          this.setActiveTool(t);
+        });
+      });
+
+      // Image upload handler
+      const imgInput = document.getElementById('pdfEdImageInput');
+      if (imgInput) {
+        imgInput.addEventListener('change', async (e) => {
+          const f = e.target.files?.[0];
+          if (!f) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            const dataUrl = reader.result;
+            const img = new Image();
+            img.onload = () => {
+              const maxW = Math.min(220, editorState.pageWidthPt * 0.4);
+              const ratio = (img.naturalHeight || 1) / (img.naturalWidth || 1);
+              const w = maxW;
+              const h = maxW * ratio;
+              const ann = {
+                id: uid(),
+                type: 'image',
+                x: (editorState.pageWidthPt - w) / 2,
+                y: (editorState.pageHeightPt - h) / 2,
+                w,
+                h,
+                dataUrl,
+                opacity: 1.0
+              };
+              getPageAnns().push(ann);
+              editorState.selectedId = ann.id;
+              pushHistory();
+              this.setActiveTool('select');
+              this.renderOverlay();
+            };
+            img.src = dataUrl;
+          };
+          reader.readAsDataURL(f);
+          e.target.value = '';
+        });
+      }
+
+      // Undo / Redo
+      document.getElementById('pdfEdUndoBtn')?.addEventListener('click', () => this.undo());
+      document.getElementById('pdfEdRedoBtn')?.addEventListener('click', () => this.redo());
+
+      // Page Navigation
+      document.getElementById('pdfEdPrevPageBtn')?.addEventListener('click', () => this.goToPage(editorState.currentPage - 1));
+      document.getElementById('pdfEdNextPageBtn')?.addEventListener('click', () => this.goToPage(editorState.currentPage + 1));
+
+      // Zoom
+      document.getElementById('pdfEdZoomInBtn')?.addEventListener('click', () => this.setZoom(editorState.zoom + 0.15));
+      document.getElementById('pdfEdZoomOutBtn')?.addEventListener('click', () => this.setZoom(editorState.zoom - 0.15));
+
+      // Style controls
+      document.getElementById('pdfEdFontFamily')?.addEventListener('change', (e) => this.updateSelectedStyle('fontFamily', e.target.value));
+      document.getElementById('pdfEdFontSize')?.addEventListener('change', (e) => this.updateSelectedStyle('fontSize', parseInt(e.target.value, 10) || 16));
+      document.getElementById('pdfEdBoldBtn')?.addEventListener('click', () => this.toggleSelectedStyle('bold'));
+      document.getElementById('pdfEdItalicBtn')?.addEventListener('click', () => this.toggleSelectedStyle('italic'));
+      document.getElementById('pdfEdColor')?.addEventListener('input', (e) => this.updateSelectedStyle('color', e.target.value));
+      document.getElementById('pdfEdFillColor')?.addEventListener('input', (e) => this.updateSelectedStyle('fillColor', e.target.value));
+      document.getElementById('pdfEdStrokeWidth')?.addEventListener('change', (e) => this.updateSelectedStyle('strokeWidth', parseInt(e.target.value, 10) || 3));
+      document.getElementById('pdfEdDeleteSelectedBtn')?.addEventListener('click', () => this.deleteSelected());
+
+      // Stamp presets
+      document.getElementById('pdfEdStampBtn')?.addEventListener('click', () => {
+        const stampText = prompt('Enter stamp label (e.g. APPROVED, CONFIDENTIAL, PAID, REVIEWED):', 'APPROVED');
+        if (!stampText) return;
+        const ann = {
+          id: uid(),
+          type: 'stamp',
+          x: editorState.pageWidthPt / 2 - 80,
+          y: editorState.pageHeightPt / 2 - 22,
+          w: 160,
+          h: 44,
+          text: stampText.toUpperCase(),
+          color: editorState.style.color || '#E11D48',
+          fontSize: 18,
+          bold: true
+        };
+        getPageAnns().push(ann);
+        editorState.selectedId = ann.id;
+        pushHistory();
+        this.setActiveTool('select');
+        this.renderOverlay();
+      });
+
+      // Keyboard shortcuts
+      window.addEventListener('keydown', (e) => {
+        if (!editorState.isOpen) return;
+        if (editorState.editingTextId) {
+          if (e.key === 'Escape') {
+            this.finishInlineTextEdit();
+          }
+          return;
+        }
+        if (e.key === 'Escape') {
+          if (editorState.selectedId) {
+            editorState.selectedId = null;
+            this.renderOverlay();
+          } else {
+            this.close(false);
+          }
+        } else if ((e.key === 'Delete' || e.key === 'Backspace') && editorState.selectedId) {
+          const activeTag = document.activeElement?.tagName;
+          if (activeTag !== 'INPUT' && activeTag !== 'TEXTAREA' && activeTag !== 'SELECT') {
+            e.preventDefault();
+            this.deleteSelected();
+          }
+        } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+          e.preventDefault();
+          if (e.shiftKey) this.redo();
+          else this.undo();
+        } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+          e.preventDefault();
+          this.redo();
+        }
+      });
+
+      // Canvas pointer interactions
+      const overlay = document.getElementById('pdfEdOverlayLayer');
+      if (overlay) {
+        overlay.addEventListener('pointerdown', (e) => this.onPointerDown(e));
+        window.addEventListener('pointermove', (e) => this.onPointerMove(e));
+        window.addEventListener('pointerup', (e) => this.onPointerUp(e));
+      }
+    },
+
+    async open(fileObj, startPage = 1) {
+      if (!fileObj || !fileObj.bytes) {
+        if (window.showToast) window.showToast('Please load a PDF file first!', '#E11D48');
+        return;
+      }
+      if ((fileObj.ext || '').toLowerCase() !== 'pdf' && fileObj.type !== 'application/pdf') {
+        if (window.showToast) window.showToast('Visual Click-to-Edit Studio works on PDF files.', '#E11D48');
+        return;
+      }
+
+      editorState.file = fileObj;
+      editorState.currentPage = clamp(startPage, 1, fileObj.pageCount || 1);
+      editorState.selectedId = null;
+      editorState.editingTextId = null;
+      editorState.zoom = window.innerWidth < 768 ? 0.72 : 1.05;
+
+      // Restore any previously saved visual edits for this file
+      const appState = getAppState();
+      if (appState && appState.visualEdits && appState.visualEdits[fileObj.id]) {
+        editorState.annotationsByPage = cloneAnnotations(appState.visualEdits[fileObj.id]);
+      } else {
+        editorState.annotationsByPage = {};
+      }
+
+      editorState.history = [cloneAnnotations(editorState.annotationsByPage)];
+      editorState.historyIndex = 0;
+      updateUndoRedoButtons();
+
+      const modal = document.getElementById('pdfEditorModal');
+      if (!modal) return;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      editorState.isOpen = true;
+
+      document.getElementById('pdfEdFileName').textContent = fileObj.name;
+
+      if (window.pdfjsLib) {
+        try {
+          const loadingTask = window.pdfjsLib.getDocument({ data: fileObj.bytes.slice() });
+          editorState.pdfDoc = await loadingTask.promise;
+          editorState.totalPages = editorState.pdfDoc.numPages;
+          await this.renderCurrentPage();
+        } catch (err) {
+          if (window.showToast) window.showToast('Could not load PDF in editor: ' + err.message, '#E11D48');
+        }
+      }
+
+      // Default to Click-to-Edit existing text when text blocks exist, else Select/Move
+      this.setActiveTool(editorState.existingTextBlocks.length > 0 ? 'edit-text' : 'select');
+      this.syncStyleToolbar();
+    },
+
+    close(clearEdits = false) {
+      const modal = document.getElementById('pdfEditorModal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+      editorState.isOpen = false;
+      editorState.selectedId = null;
+      editorState.editingTextId = null;
+      if (clearEdits) editorState.annotationsByPage = {};
+    },
+
+    syncEditsToState() {
+      const appState = getAppState();
+      if (!editorState.file || !appState) return;
+      if (!appState.visualEdits) appState.visualEdits = {};
+      appState.visualEdits[editorState.file.id] = cloneAnnotations(editorState.annotationsByPage);
+      if (typeof window.renderLivePreviewStage === 'function') {
+        window.renderLivePreviewStage();
+      }
+      if (typeof window.updateEditPdfStatusBanner === 'function') {
+        window.updateEditPdfStatusBanner();
+      }
+    },
+
+    async applyAndExport() {
+      this.finishInlineTextEdit();
+      this.syncEditsToState();
+      this.close(false);
+      const appState = getAppState();
+      if (appState && appState.activeToolId !== 'edit-pdf' && typeof window.openToolWorkspace === 'function') {
+        await window.openToolWorkspace('edit-pdf', true);
+      }
+      if (typeof window.executeActiveTool === 'function') {
+        await window.executeActiveTool();
+      }
+    },
+
+    setActiveTool(toolName, keepInlineEdit = false) {
+      if (!keepInlineEdit) {
+        this.finishInlineTextEdit();
+      }
+      editorState.activeTool = toolName;
+      if (toolName !== 'select' && !keepInlineEdit) editorState.selectedId = null;
+
+      document.querySelectorAll('[data-ed-tool]').forEach(btn => {
+        const t = btn.getAttribute('data-ed-tool');
+        if (t === toolName) {
+          btn.classList.add('bg-violet-600', 'text-white', 'shadow-md');
+          btn.classList.remove('text-slate-700', 'dark:text-slate-200', 'hover:bg-slate-100', 'dark:hover:bg-gray-800');
+        } else {
+          btn.classList.remove('bg-violet-600', 'text-white', 'shadow-md');
+          btn.classList.add('text-slate-700', 'dark:text-slate-200', 'hover:bg-slate-100', 'dark:hover:bg-gray-800');
+        }
+      });
+
+      const overlay = document.getElementById('pdfEdOverlayLayer');
+      if (overlay) {
+        if (toolName === 'select') overlay.style.cursor = 'default';
+        else if (toolName === 'text' || toolName === 'edit-text') overlay.style.cursor = 'text';
+        else overlay.style.cursor = 'crosshair';
+      }
+
+      const hint = document.getElementById('pdfEdToolHint');
+      if (hint) {
+        const hints = {
+          'select': 'Click any element to select, drag to move, drag corners to resize, or double-click text to edit.',
+          'edit-text': 'Click directly on any highlighted text in the PDF to edit or replace it in place!',
+          'text': 'Click anywhere on the page to add a new text box.',
+          'highlight': 'Drag across text or an area to apply a translucent highlight.',
+          'underline': 'Drag horizontally under text to add an underline.',
+          'strike': 'Drag horizontally across text to strike it out.',
+          'draw': 'Click and drag to draw freehand ink annotations.',
+          'rect': 'Drag on the page to draw a rectangle.',
+          'circle': 'Drag on the page to draw an ellipse / circle.',
+          'line': 'Drag to draw a straight line.',
+          'arrow': 'Drag from start to end to draw an arrow.',
+          'check': 'Click anywhere to place a green checkmark (✓).',
+          'cross': 'Click anywhere to place a red cross (✕).',
+          'whiteout': 'Drag over any unwanted area to cover it with a clean white box.'
+        };
+        hint.textContent = hints[toolName] || '';
+      }
+
+      this.renderOverlay();
+    },
+
+    setZoom(newZoom) {
+      editorState.zoom = clamp(Math.round(newZoom * 100) / 100, 0.4, 2.5);
+      this.renderCurrentPage();
+    },
+
+    async goToPage(pageNum) {
+      if (pageNum < 1 || pageNum > editorState.totalPages) return;
+      this.finishInlineTextEdit();
+      editorState.currentPage = pageNum;
+      editorState.selectedId = null;
+      await this.renderCurrentPage();
+    },
+
+    async renderCurrentPage() {
+      if (!editorState.pdfDoc || editorState.rendering) return;
+      editorState.rendering = true;
+
+      try {
+        const page = await editorState.pdfDoc.getPage(editorState.currentPage);
+        const baseVp = page.getViewport({ scale: 1.0 });
+        editorState.pageWidthPt = baseVp.width;
+        editorState.pageHeightPt = baseVp.height;
+
+        const dpr = window.devicePixelRatio || 1.5;
+        const cssW = Math.round(baseVp.width * editorState.zoom);
+        const cssH = Math.round(baseVp.height * editorState.zoom);
+
+        const bgCanvas = document.getElementById('pdfEdBgCanvas');
+        const stageWrap = document.getElementById('pdfEdPageWrapper');
+        const overlay = document.getElementById('pdfEdOverlayLayer');
+
+        if (stageWrap) {
+          stageWrap.style.width = cssW + 'px';
+          stageWrap.style.height = cssH + 'px';
+        }
+        if (overlay) {
+          overlay.style.width = cssW + 'px';
+          overlay.style.height = cssH + 'px';
+        }
+
+        if (bgCanvas) {
+          const renderVp = page.getViewport({ scale: editorState.zoom * dpr });
+          bgCanvas.width = renderVp.width;
+          bgCanvas.height = renderVp.height;
+          bgCanvas.style.width = cssW + 'px';
+          bgCanvas.style.height = cssH + 'px';
+
+          const ctx = bgCanvas.getContext('2d');
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, bgCanvas.width, bgCanvas.height);
+          await page.render({ canvasContext: ctx, viewport: renderVp }).promise;
+        }
+
+        editorState.existingTextBlocks = await extractClickableTextBlocks(page, baseVp);
+
+        const pageCounter = document.getElementById('pdfEdPageCounter');
+        if (pageCounter) pageCounter.textContent = `Page ${editorState.currentPage} / ${editorState.totalPages}`;
+
+        const zoomLabel = document.getElementById('pdfEdZoomLabel');
+        if (zoomLabel) zoomLabel.textContent = Math.round(editorState.zoom * 100) + '%';
+
+        this.renderOverlay();
+      } catch (err) {
+        console.error('Editor page render error:', err);
+      } finally {
+        editorState.rendering = false;
+      }
+    },
+
+    // Convert mouse/touch client coords to PDF points (top-left origin)
+    clientToPdfPt(clientX, clientY) {
+      const overlay = document.getElementById('pdfEdOverlayLayer');
+      if (!overlay) return { x: 0, y: 0 };
+      const rect = overlay.getBoundingClientRect();
+      const x = (clientX - rect.left) / editorState.zoom;
+      const y = (clientY - rect.top) / editorState.zoom;
+      return {
+        x: clamp(x, 0, editorState.pageWidthPt),
+        y: clamp(y, 0, editorState.pageHeightPt)
+      };
+    },
+
+    syncStyleToolbar() {
+      const anns = getPageAnns();
+      const sel = anns.find(a => a.id === editorState.selectedId);
+      const src = sel || editorState.style;
+
+      const ff = document.getElementById('pdfEdFontFamily');
+      const fs = document.getElementById('pdfEdFontSize');
+      const col = document.getElementById('pdfEdColor');
+      const fill = document.getElementById('pdfEdFillColor');
+      const sw = document.getElementById('pdfEdStrokeWidth');
+      const boldBtn = document.getElementById('pdfEdBoldBtn');
+      const italicBtn = document.getElementById('pdfEdItalicBtn');
+      const delBtn = document.getElementById('pdfEdDeleteSelectedBtn');
+
+      if (ff && src.fontFamily) ff.value = src.fontFamily;
+      if (fs && src.fontSize) fs.value = Math.round(src.fontSize);
+      if (col && src.color) col.value = src.color;
+      if (fill && src.fillColor) fill.value = src.fillColor;
+      if (sw && src.strokeWidth) sw.value = src.strokeWidth;
+
+      if (boldBtn) boldBtn.classList.toggle('bg-violet-600', !!src.bold);
+      if (boldBtn) boldBtn.classList.toggle('text-white', !!src.bold);
+      if (italicBtn) italicBtn.classList.toggle('bg-violet-600', !!src.italic);
+      if (italicBtn) italicBtn.classList.toggle('text-white', !!src.italic);
+      if (delBtn) delBtn.classList.toggle('hidden', !sel);
+    },
+
+    updateSelectedStyle(prop, val) {
+      editorState.style[prop] = val;
+      if (editorState.selectedId) {
+        const ann = getPageAnns().find(a => a.id === editorState.selectedId);
+        if (ann) {
+          ann[prop] = val;
+          pushHistory();
+          this.renderOverlay();
+        }
+      }
+      this.syncStyleToolbar();
+    },
+
+    toggleSelectedStyle(prop) {
+      editorState.style[prop] = !editorState.style[prop];
+      if (editorState.selectedId) {
+        const ann = getPageAnns().find(a => a.id === editorState.selectedId);
+        if (ann) {
+          ann[prop] = !ann[prop];
+          pushHistory();
+          this.renderOverlay();
+        }
+      }
+      this.syncStyleToolbar();
+    },
+
+    deleteSelected() {
+      if (!editorState.selectedId) return;
+      const anns = getPageAnns();
+      const idx = anns.findIndex(a => a.id === editorState.selectedId);
+      if (idx !== -1) {
+        anns.splice(idx, 1);
+        editorState.selectedId = null;
+        pushHistory();
+        this.syncStyleToolbar();
+        this.renderOverlay();
+      }
+    },
+
+    undo() {
+      if (editorState.historyIndex <= 0) return;
+      editorState.historyIndex--;
+      editorState.annotationsByPage = cloneAnnotations(editorState.history[editorState.historyIndex]);
+      editorState.selectedId = null;
+      updateUndoRedoButtons();
+      this.syncStyleToolbar();
+      this.renderOverlay();
+    },
+
+    redo() {
+      if (editorState.historyIndex >= editorState.history.length - 1) return;
+      editorState.historyIndex++;
+      editorState.annotationsByPage = cloneAnnotations(editorState.history[editorState.historyIndex]);
+      editorState.selectedId = null;
+      updateUndoRedoButtons();
+      this.syncStyleToolbar();
+      this.renderOverlay();
+    },
+
+    // =========================================================================
+    // RENDER OVERLAY ANNOTATIONS + CLICKABLE EXISTING TEXT BLOCKS
+    // =========================================================================
+    renderOverlay() {
+      const overlay = document.getElementById('pdfEdOverlayLayer');
+      if (!overlay) return;
+      const z = editorState.zoom;
+      overlay.innerHTML = '';
+
+      // 1. Existing PDF text hit-boxes (1-click in edit-text mode, double-click in select mode)
+      if (editorState.activeTool === 'edit-text' || editorState.activeTool === 'select') {
+        const anns = getPageAnns();
+        for (const blk of editorState.existingTextBlocks) {
+          const alreadyEdited = anns.some(a => a.origId === blk.id);
+          if (alreadyEdited) continue;
+
+          const hit = document.createElement('div');
+          if (editorState.activeTool === 'edit-text') {
+            hit.className = 'absolute border border-dashed border-violet-500/55 bg-violet-500/5 hover:bg-violet-500/20 hover:border-violet-600 cursor-text transition-colors rounded-sm';
+            hit.title = 'Click to edit: ' + blk.text;
+            hit.addEventListener('pointerdown', (e) => {
+              e.stopPropagation();
+              this.startEditExistingText(blk);
+            });
+          } else {
+            hit.className = 'absolute hover:outline hover:outline-1 hover:outline-dashed hover:outline-violet-400 cursor-text rounded-sm';
+            hit.title = 'Double-click to edit existing text';
+            hit.addEventListener('dblclick', (e) => {
+              e.stopPropagation();
+              this.startEditExistingText(blk);
+            });
+          }
+          hit.style.left = (blk.x * z - 2) + 'px';
+          hit.style.top = (blk.y * z - 2) + 'px';
+          hit.style.width = (blk.w * z + 4) + 'px';
+          hit.style.height = (blk.h * z + 4) + 'px';
+          overlay.appendChild(hit);
+        }
+      }
+
+      // 2. Render SVG layer for lines, arrows, freehand ink paths
+      const svgNS = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(svgNS, 'svg');
+      svg.setAttribute('class', 'absolute inset-0 pointer-events-none w-full h-full');
+      svg.setAttribute('viewBox', `0 0 ${editorState.pageWidthPt} ${editorState.pageHeightPt}`);
+
+      const anns = getPageAnns();
+      for (const ann of anns) {
+        if (ann.type === 'draw' && ann.points && ann.points.length > 1) {
+          const path = document.createElementNS(svgNS, 'path');
+          const d = ann.points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+          path.setAttribute('d', d);
+          path.setAttribute('fill', 'none');
+          path.setAttribute('stroke', ann.color || '#1E293B');
+          path.setAttribute('stroke-width', ann.strokeWidth || 3);
+          path.setAttribute('stroke-linecap', 'round');
+          path.setAttribute('stroke-linejoin', 'round');
+          svg.appendChild(path);
+        } else if (ann.type === 'line' || ann.type === 'arrow' || ann.type === 'underline' || ann.type === 'strike') {
+          const line = document.createElementNS(svgNS, 'line');
+          line.setAttribute('x1', ann.x1);
+          line.setAttribute('y1', ann.y1);
+          line.setAttribute('x2', ann.x2);
+          line.setAttribute('y2', ann.y2);
+          line.setAttribute('stroke', ann.color || '#E11D48');
+          line.setAttribute('stroke-width', ann.strokeWidth || 2.5);
+          line.setAttribute('stroke-linecap', 'round');
+          svg.appendChild(line);
+
+          if (ann.type === 'arrow') {
+            const angle = Math.atan2(ann.y2 - ann.y1, ann.x2 - ann.x1);
+            const headLen = 10 + (ann.strokeWidth || 2);
+            const p1x = ann.x2 - headLen * Math.cos(angle - Math.PI / 6);
+            const p1y = ann.y2 - headLen * Math.sin(angle - Math.PI / 6);
+            const p2x = ann.x2 - headLen * Math.cos(angle + Math.PI / 6);
+            const p2y = ann.y2 - headLen * Math.sin(angle + Math.PI / 6);
+            const poly = document.createElementNS(svgNS, 'polygon');
+            poly.setAttribute('points', `${ann.x2},${ann.y2} ${p1x},${p1y} ${p2x},${p2y}`);
+            poly.setAttribute('fill', ann.color || '#E11D48');
+            svg.appendChild(poly);
+          }
+        }
+      }
+      overlay.appendChild(svg);
+
+      // 3. Render HTML interactive nodes for each annotation
+      for (const ann of anns) {
+        const isSel = ann.id === editorState.selectedId;
+        const isEditing = ann.id === editorState.editingTextId;
+        const box = document.createElement('div');
+        box.setAttribute('data-ann-id', ann.id);
+
+        // Compute bounding box for line/draw items so they can still be selected & moved
+        let bx = ann.x, by = ann.y, bw = ann.w, bh = ann.h;
+        if (ann.type === 'draw' && ann.points?.length) {
+          const xs = ann.points.map(p => p.x);
+          const ys = ann.points.map(p => p.y);
+          bx = Math.min(...xs) - 4;
+          by = Math.min(...ys) - 4;
+          bw = Math.max(12, Math.max(...xs) - bx + 4);
+          bh = Math.max(12, Math.max(...ys) - by + 4);
+        } else if (['line', 'arrow', 'underline', 'strike'].includes(ann.type)) {
+          bx = Math.min(ann.x1, ann.x2) - 4;
+          by = Math.min(ann.y1, ann.y2) - 4;
+          bw = Math.max(12, Math.abs(ann.x2 - ann.x1) + 8);
+          bh = Math.max(12, Math.abs(ann.y2 - ann.y1) + 8);
+        }
+
+        box.style.position = 'absolute';
+        box.style.left = (bx * z) + 'px';
+        box.style.top = (by * z) + 'px';
+        box.style.width = (bw * z) + 'px';
+        box.style.height = (bh * z) + 'px';
+        box.style.boxSizing = 'border-box';
+        box.style.cursor = editorState.activeTool === 'select' ? 'move' : 'inherit';
+
+        if (ann.type === 'text' || ann.type === 'replace-text') {
+          if (ann.type === 'replace-text') {
+            box.style.backgroundColor = ann.bgColor || '#FFFFFF';
+          }
+          if (isEditing) {
+            const ta = document.createElement('textarea');
+            ta.value = ann.text || '';
+            ta.className = 'w-full h-full resize-none bg-white/95 outline outline-2 outline-violet-600 rounded-sm p-0.5 leading-tight shadow-sm';
+            ta.style.fontFamily = ann.fontFamily === 'Times' ? 'Georgia, serif' : ann.fontFamily === 'Courier' ? 'monospace' : 'Helvetica, Arial, sans-serif';
+            ta.style.fontSize = ((ann.fontSize || 16) * z) + 'px';
+            ta.style.fontWeight = ann.bold ? '700' : '400';
+            ta.style.fontStyle = ann.italic ? 'italic' : 'normal';
+            ta.style.color = ann.color || '#1E293B';
+            ta.addEventListener('pointerdown', (e) => e.stopPropagation());
+            ta.addEventListener('input', () => {
+              ann.text = ta.value;
+              // Auto-grow box height/width cleanly for multi-line or expanded text
+              if (ta.scrollHeight > box.clientHeight) {
+                const newH = Math.ceil(ta.scrollHeight / z) + 4;
+                ann.h = Math.max(ann.h, newH);
+                box.style.height = (ann.h * z) + 'px';
+              }
+            });
+            ta.addEventListener('blur', () => {
+              this.finishInlineTextEdit();
+            });
+            box.appendChild(ta);
+            setTimeout(() => {
+              ta.focus();
+              ta.select();
+            }, 15);
+          } else {
+            const span = document.createElement('div');
+            span.textContent = ann.text || '';
+            span.className = 'w-full h-full overflow-hidden whitespace-pre-wrap leading-tight select-none';
+            span.style.fontFamily = ann.fontFamily === 'Times' ? 'Georgia, serif' : ann.fontFamily === 'Courier' ? 'monospace' : 'Helvetica, Arial, sans-serif';
+            span.style.fontSize = ((ann.fontSize || 16) * z) + 'px';
+            span.style.fontWeight = ann.bold ? '700' : '400';
+            span.style.fontStyle = ann.italic ? 'italic' : 'normal';
+            span.style.color = ann.color || '#1E293B';
+            box.appendChild(span);
+          }
+          box.addEventListener('dblclick', (e) => {
+            e.stopPropagation();
+            editorState.selectedId = ann.id;
+            editorState.editingTextId = ann.id;
+            this.renderOverlay();
+          });
+        } else if (ann.type === 'highlight') {
+          box.style.backgroundColor = ann.fillColor || '#FEF08A';
+          box.style.opacity = '0.42';
+        } else if (ann.type === 'whiteout') {
+          box.style.backgroundColor = '#FFFFFF';
+          box.style.border = isSel ? '1px solid #7C3AED' : '1px dashed rgba(148,163,184,0.45)';
+        } else if (ann.type === 'rect') {
+          box.style.border = `${Math.max(1, (ann.strokeWidth || 2) * z)}px solid ${ann.color || '#7C3AED'}`;
+          box.style.backgroundColor = ann.fillColor && ann.fillColor !== 'transparent' ? ann.fillColor + '33' : 'transparent';
+        } else if (ann.type === 'circle') {
+          box.style.borderRadius = '9999px';
+          box.style.border = `${Math.max(1, (ann.strokeWidth || 2) * z)}px solid ${ann.color || '#7C3AED'}`;
+          box.style.backgroundColor = ann.fillColor && ann.fillColor !== 'transparent' ? ann.fillColor + '33' : 'transparent';
+        } else if (ann.type === 'check') {
+          box.innerHTML = `<div class="w-full h-full flex items-center justify-center font-black select-none" style="color:${ann.color || '#16A34A'}; font-size:${Math.round(bh * z * 0.85)}px; line-height:1;">✓</div>`;
+        } else if (ann.type === 'cross') {
+          box.innerHTML = `<div class="w-full h-full flex items-center justify-center font-black select-none" style="color:${ann.color || '#E11D48'}; font-size:${Math.round(bh * z * 0.85)}px; line-height:1;">✕</div>`;
+        } else if (ann.type === 'stamp') {
+          box.style.border = `${Math.max(2, 2.5 * z)}px solid ${ann.color || '#E11D48'}`;
+          box.style.borderRadius = (6 * z) + 'px';
+          box.style.backgroundColor = 'rgba(255,255,255,0.85)';
+          box.innerHTML = `<div class="w-full h-full flex items-center justify-center font-extrabold tracking-widest select-none" style="color:${ann.color || '#E11D48'}; font-size:${Math.round((ann.fontSize || 18) * z)}px;">${ann.text}</div>`;
+        } else if (ann.type === 'image') {
+          box.innerHTML = `<img src="${ann.dataUrl}" class="w-full h-full object-contain pointer-events-none select-none" />`;
+        }
+
+        // Selection ring + Canva-style corner resize handles
+        if (isSel && !isEditing) {
+          box.style.outline = '2px solid #7C3AED';
+          box.style.outlineOffset = '1px';
+          if (!['draw', 'line', 'arrow', 'underline', 'strike'].includes(ann.type)) {
+            ['nw', 'ne', 'sw', 'se'].forEach(corner => {
+              const handle = document.createElement('div');
+              handle.className = 'absolute w-2.5 h-2.5 bg-white border-2 border-violet-600 rounded-sm';
+              handle.style.cursor = corner + '-resize';
+              if (corner.includes('n')) handle.style.top = '-5px';
+              if (corner.includes('s')) handle.style.bottom = '-5px';
+              if (corner.includes('w')) handle.style.left = '-5px';
+              if (corner.includes('e')) handle.style.right = '-5px';
+              handle.addEventListener('pointerdown', (e) => {
+                e.stopPropagation();
+                editorState.dragMode = 'resize';
+                editorState.resizeHandle = corner;
+                editorState.dragStartPt = this.clientToPdfPt(e.clientX, e.clientY);
+                editorState.dragOrigAnn = JSON.parse(JSON.stringify(ann));
+              });
+              box.appendChild(handle);
+            });
+          }
+        }
+
+        overlay.appendChild(box);
+      }
+    },
+
+    startEditExistingText(blk) {
+      this.finishInlineTextEdit();
+      const sampledBg = sampleBgColorAt(blk.x, blk.y);
+      const ann = {
+        id: uid(),
+        type: 'replace-text',
+        origId: blk.id,
+        x: Math.max(0, blk.x - 2),
+        y: Math.max(0, blk.y - 1),
+        w: Math.max(70, blk.w + 24),
+        h: Math.max(20, blk.h + 4),
+        bgColor: sampledBg,
+        text: blk.text,
+        fontFamily: editorState.style.fontFamily || 'Helvetica',
+        fontSize: Math.max(9, Math.round(blk.fontSize)),
+        bold: false,
+        italic: false,
+        color: '#0F172A'
+      };
+      getPageAnns().push(ann);
+      editorState.selectedId = ann.id;
+      editorState.editingTextId = ann.id;
+      pushHistory();
+      this.setActiveTool('select', true);
+      this.syncStyleToolbar();
+      this.renderOverlay();
+    },
+
+    finishInlineTextEdit() {
+      if (!editorState.editingTextId) return;
+      const anns = getPageAnns();
+      const idx = anns.findIndex(a => a.id === editorState.editingTextId);
+      if (idx !== -1 && (!anns[idx].text || !anns[idx].text.trim())) {
+        anns.splice(idx, 1);
+        editorState.selectedId = null;
+      }
+      editorState.editingTextId = null;
+      pushHistory();
+      this.syncStyleToolbar();
+      this.renderOverlay();
+    },
+
+    // =========================================================================
+    // POINTER INTERACTIONS (MOVE, RESIZE, DRAW, CREATE)
+    // =========================================================================
+    onPointerDown(e) {
+      if (!editorState.isOpen) return;
+      if (editorState.editingTextId) {
+        this.finishInlineTextEdit();
+        return;
+      }
+
+      const pt = this.clientToPdfPt(e.clientX, e.clientY);
+      const tool = editorState.activeTool;
+
+      // Check if clicking an existing annotation in select mode
+      if (tool === 'select') {
+        const annEl = e.target.closest('[data-ann-id]');
+        if (annEl) {
+          const id = annEl.getAttribute('data-ann-id');
+          editorState.selectedId = id;
+          const ann = getPageAnns().find(a => a.id === id);
+          if (ann) {
+            editorState.dragMode = 'move';
+            editorState.dragStartPt = pt;
+            editorState.dragOrigAnn = JSON.parse(JSON.stringify(ann));
+            this.syncStyleToolbar();
+            this.renderOverlay();
+          }
+          return;
+        }
+        editorState.selectedId = null;
+        this.syncStyleToolbar();
+        this.renderOverlay();
+        return;
+      }
+
+      if (tool === 'text') {
+        const ann = {
+          id: uid(),
+          type: 'text',
+          x: pt.x,
+          y: pt.y - 10,
+          w: 180,
+          h: 36,
+          text: 'Click to type',
+          fontFamily: editorState.style.fontFamily,
+          fontSize: editorState.style.fontSize,
+          bold: editorState.style.bold,
+          italic: editorState.style.italic,
+          color: editorState.style.color
+        };
+        getPageAnns().push(ann);
+        editorState.selectedId = ann.id;
+        editorState.editingTextId = ann.id;
+        pushHistory();
+        this.setActiveTool('select', true);
+        this.syncStyleToolbar();
+        this.renderOverlay();
+        return;
+      }
+
+      if (tool === 'check' || tool === 'cross') {
+        const ann = {
+          id: uid(),
+          type: tool,
+          x: pt.x - 14,
+          y: pt.y - 14,
+          w: 28,
+          h: 28,
+          color: tool === 'check' ? '#16A34A' : '#E11D48'
+        };
+        getPageAnns().push(ann);
+        editorState.selectedId = ann.id;
+        pushHistory();
+        this.setActiveTool('select');
+        this.renderOverlay();
+        return;
+      }
+
+      if (tool === 'draw') {
+        editorState.dragMode = 'draw';
+        editorState.activeDrawPoints = [{ x: pt.x, y: pt.y }];
+        const ann = {
+          id: uid(),
+          type: 'draw',
+          points: editorState.activeDrawPoints,
+          color: editorState.style.color,
+          strokeWidth: editorState.style.strokeWidth
+        };
+        getPageAnns().push(ann);
+        editorState.selectedId = ann.id;
+        this.renderOverlay();
+        return;
+      }
+
+      if (['highlight', 'rect', 'circle', 'whiteout'].includes(tool)) {
+        editorState.dragMode = 'create-box';
+        editorState.dragStartPt = pt;
+        const ann = {
+          id: uid(),
+          type: tool,
+          x: pt.x,
+          y: pt.y,
+          w: 4,
+          h: 4,
+          color: editorState.style.color,
+          fillColor: tool === 'highlight' ? editorState.style.fillColor : 'transparent',
+          strokeWidth: editorState.style.strokeWidth
+        };
+        getPageAnns().push(ann);
+        editorState.selectedId = ann.id;
+        this.renderOverlay();
+        return;
+      }
+
+      if (['line', 'arrow', 'underline', 'strike'].includes(tool)) {
+        editorState.dragMode = 'create-line';
+        editorState.dragStartPt = pt;
+        const ann = {
+          id: uid(),
+          type: tool,
+          x1: pt.x,
+          y1: pt.y,
+          x2: pt.x + 2,
+          y2: pt.y,
+          color: tool === 'underline' ? '#2563EB' : tool === 'strike' ? '#E11D48' : editorState.style.color,
+          strokeWidth: tool === 'underline' || tool === 'strike' ? 2 : editorState.style.strokeWidth
+        };
+        getPageAnns().push(ann);
+        editorState.selectedId = ann.id;
+        this.renderOverlay();
+      }
+    },
+
+    onPointerMove(e) {
+      if (!editorState.isOpen || !editorState.dragMode) return;
+      const pt = this.clientToPdfPt(e.clientX, e.clientY);
+      const ann = getPageAnns().find(a => a.id === editorState.selectedId);
+      if (!ann) return;
+
+      if (editorState.dragMode === 'move') {
+        const dx = pt.x - editorState.dragStartPt.x;
+        const dy = pt.y - editorState.dragStartPt.y;
+        const orig = editorState.dragOrigAnn;
+        if (ann.type === 'draw' && orig.points) {
+          ann.points = orig.points.map(p => ({ x: p.x + dx, y: p.y + dy }));
+        } else if (['line', 'arrow', 'underline', 'strike'].includes(ann.type)) {
+          ann.x1 = orig.x1 + dx;
+          ann.y1 = orig.y1 + dy;
+          ann.x2 = orig.x2 + dx;
+          ann.y2 = orig.y2 + dy;
+        } else {
+          ann.x = clamp(orig.x + dx, 0, editorState.pageWidthPt - 10);
+          ann.y = clamp(orig.y + dy, 0, editorState.pageHeightPt - 10);
+        }
+        this.renderOverlay();
+      } else if (editorState.dragMode === 'resize') {
+        const dx = pt.x - editorState.dragStartPt.x;
+        const dy = pt.y - editorState.dragStartPt.y;
+        const orig = editorState.dragOrigAnn;
+        const hnd = editorState.resizeHandle;
+        if (hnd.includes('e')) ann.w = Math.max(16, orig.w + dx);
+        if (hnd.includes('s')) ann.h = Math.max(14, orig.h + dy);
+        if (hnd.includes('w')) {
+          const nw = Math.max(16, orig.w - dx);
+          ann.x = orig.x + (orig.w - nw);
+          ann.w = nw;
+        }
+        if (hnd.includes('n')) {
+          const nh = Math.max(14, orig.h - dy);
+          ann.y = orig.y + (orig.h - nh);
+          ann.h = nh;
+        }
+        this.renderOverlay();
+      } else if (editorState.dragMode === 'draw') {
+        const pts = editorState.activeDrawPoints;
+        const last = pts[pts.length - 1];
+        if (Math.hypot(pt.x - last.x, pt.y - last.y) >= 1.5) {
+          pts.push({ x: pt.x, y: pt.y });
+          this.renderOverlay();
+        }
+      } else if (editorState.dragMode === 'create-box') {
+        const sx = editorState.dragStartPt.x;
+        const sy = editorState.dragStartPt.y;
+        ann.x = Math.min(sx, pt.x);
+        ann.y = Math.min(sy, pt.y);
+        ann.w = Math.max(10, Math.abs(pt.x - sx));
+        ann.h = Math.max(10, Math.abs(pt.y - sy));
+        this.renderOverlay();
+      } else if (editorState.dragMode === 'create-line') {
+        ann.x2 = pt.x;
+        ann.y2 = ['underline', 'strike'].includes(ann.type) ? editorState.dragStartPt.y : pt.y;
+        this.renderOverlay();
+      }
+    },
+
+    onPointerUp() {
+      if (!editorState.isOpen || !editorState.dragMode) return;
+      const mode = editorState.dragMode;
+      editorState.dragMode = null;
+      editorState.dragStartPt = null;
+      editorState.dragOrigAnn = null;
+      editorState.resizeHandle = null;
+
+      if (mode !== 'draw' && mode !== 'move' && mode !== 'resize') {
+        this.setActiveTool('select');
+      }
+      pushHistory();
+      this.syncStyleToolbar();
+    }
+  };
+
+  window.PDFMaxxEditor = PdfEditor;
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => PdfEditor.init());
+  } else {
+    PdfEditor.init();
+  }
+})(window);
+
+
+/**
  * PDFMaxx — Execution Engine for All 31 Conversion, Editing, Security & AI Tools
  */
 // =========================================================================
@@ -4547,20 +5830,196 @@ ${pagesHtml.join('\n')}
               }
 
               if (tool.id === 'edit-pdf') {
-                const txt = document.getElementById('optEditText')?.value || 'APPROVED';
-                const fSize = parseInt(document.getElementById('optEditFontSize')?.value || '16', 10);
-                const hexColor = document.getElementById('optEditColor')?.value || '#7C3AED';
-                const shape = document.getElementById('optEditShape')?.value || 'banner';
-                const pos = document.getElementById('optEditPos')?.value || 'top';
-                const yPos = pos === 'top' ? height - 85 : (pos === 'middle' ? height / 2 : 60);
-                const userColor = hexToPdfRgb(hexColor, rgb);
+                const fileVisualEdits = (state.visualEdits && state.visualEdits[primaryFile.id]) || null;
+                const hasAnyVisualEdits = fileVisualEdits && Object.values(fileVisualEdits).some(arr => arr && arr.length > 0);
 
-                if (shape === 'banner') {
-                  page.drawRectangle({ x: 40, y: yPos - 8, width: width - 80, height: fSize + 16, color: rgb(0.96, 0.95, 1), borderColor: userColor, borderWidth: 1.5 });
-                } else if (shape === 'highlight') {
-                  page.drawRectangle({ x: 40, y: yPos - 6, width: width - 80, height: fSize + 12, color: rgb(1, 0.96, 0.55) });
+                if (hasAnyVisualEdits) {
+                  const pageAnns = fileVisualEdits[meta.num] || [];
+                  for (const ann of pageAnns) {
+                    const c = hexToPdfRgb(ann.color || '#1E293B', rgb);
+
+                    if (ann.type === 'whiteout') {
+                      page.drawRectangle({
+                        x: ann.x,
+                        y: height - ann.y - ann.h,
+                        width: ann.w,
+                        height: ann.h,
+                        color: rgb(1, 1, 1)
+                      });
+                    } else if (ann.type === 'highlight') {
+                      const fc = hexToPdfRgb(ann.fillColor || '#FEF08A', rgb);
+                      page.drawRectangle({
+                        x: ann.x,
+                        y: height - ann.y - ann.h,
+                        width: ann.w,
+                        height: ann.h,
+                        color: fc,
+                        opacity: 0.42
+                      });
+                    } else if (ann.type === 'text' || ann.type === 'replace-text') {
+                      if (ann.type === 'replace-text') {
+                        const bgColorPdf = hexToPdfRgb(ann.bgColor || '#FFFFFF', rgb);
+                        page.drawRectangle({
+                          x: ann.x,
+                          y: height - ann.y - ann.h,
+                          width: ann.w,
+                          height: ann.h,
+                          color: bgColorPdf
+                        });
+                      }
+                      let chosenFont = fontReg;
+                      if (ann.fontFamily === 'Times') {
+                        chosenFont = await outDoc.embedFont(ann.bold ? StandardFonts.TimesRomanBold : (ann.italic ? StandardFonts.TimesRomanItalic : StandardFonts.TimesRoman));
+                      } else if (ann.fontFamily === 'Courier') {
+                        chosenFont = await outDoc.embedFont(ann.bold ? StandardFonts.CourierBold : (ann.italic ? StandardFonts.CourierOblique : StandardFonts.Courier));
+                      } else if (ann.bold && ann.italic) {
+                        chosenFont = await outDoc.embedFont(StandardFonts.HelveticaBoldOblique);
+                      } else if (ann.bold) {
+                        chosenFont = fontBold;
+                      } else if (ann.italic) {
+                        chosenFont = await outDoc.embedFont(StandardFonts.HelveticaOblique);
+                      }
+
+                      const fSize = ann.fontSize || 16;
+                      const textLines = String(ann.text || '').split('\n');
+                      let curY = height - ann.y - fSize * 0.88;
+                      for (const tLine of textLines) {
+                        const safeLine = tLine.replace(/[^\x20-\x7E]/g, '');
+                        if (safeLine) {
+                          page.drawText(safeLine, {
+                            x: ann.x + 2,
+                            y: curY,
+                            size: fSize,
+                            font: chosenFont,
+                            color: c
+                          });
+                        }
+                        curY -= fSize * 1.15;
+                      }
+                    } else if (ann.type === 'rect') {
+                      const hasFill = ann.fillColor && ann.fillColor !== 'transparent';
+                      page.drawRectangle({
+                        x: ann.x,
+                        y: height - ann.y - ann.h,
+                        width: ann.w,
+                        height: ann.h,
+                        borderColor: c,
+                        borderWidth: ann.strokeWidth || 2,
+                        color: hasFill ? hexToPdfRgb(ann.fillColor, rgb) : undefined,
+                        opacity: hasFill ? 0.25 : undefined
+                      });
+                    } else if (ann.type === 'circle') {
+                      const hasFill = ann.fillColor && ann.fillColor !== 'transparent';
+                      page.drawEllipse({
+                        x: ann.x + ann.w / 2,
+                        y: height - ann.y - ann.h / 2,
+                        xScale: ann.w / 2,
+                        yScale: ann.h / 2,
+                        borderColor: c,
+                        borderWidth: ann.strokeWidth || 2,
+                        color: hasFill ? hexToPdfRgb(ann.fillColor, rgb) : undefined,
+                        opacity: hasFill ? 0.25 : undefined
+                      });
+                    } else if (['line', 'arrow', 'underline', 'strike'].includes(ann.type)) {
+                      const sx = ann.x1, sy = height - ann.y1;
+                      const ex = ann.x2, ey = height - ann.y2;
+                      page.drawLine({
+                        start: { x: sx, y: sy },
+                        end: { x: ex, y: ey },
+                        thickness: ann.strokeWidth || 2.5,
+                        color: c
+                      });
+                      if (ann.type === 'arrow') {
+                        const angle = Math.atan2(ey - sy, ex - sx);
+                        const headLen = 10 + (ann.strokeWidth || 2);
+                        page.drawLine({
+                          start: { x: ex, y: ey },
+                          end: { x: ex - headLen * Math.cos(angle - Math.PI / 6), y: ey - headLen * Math.sin(angle - Math.PI / 6) },
+                          thickness: ann.strokeWidth || 2.5,
+                          color: c
+                        });
+                        page.drawLine({
+                          start: { x: ex, y: ey },
+                          end: { x: ex - headLen * Math.cos(angle + Math.PI / 6), y: ey - headLen * Math.sin(angle + Math.PI / 6) },
+                          thickness: ann.strokeWidth || 2.5,
+                          color: c
+                        });
+                      }
+                    } else if (ann.type === 'draw' && ann.points && ann.points.length > 1) {
+                      for (let pIdx = 1; pIdx < ann.points.length; pIdx++) {
+                        const p1 = ann.points[pIdx - 1];
+                        const p2 = ann.points[pIdx];
+                        page.drawLine({
+                          start: { x: p1.x, y: height - p1.y },
+                          end: { x: p2.x, y: height - p2.y },
+                          thickness: ann.strokeWidth || 3,
+                          color: c
+                        });
+                      }
+                    } else if (ann.type === 'check') {
+                      const bx = ann.x, by = height - ann.y - ann.h, bw = ann.w, bh = ann.h;
+                      page.drawLine({ start: { x: bx + bw * 0.18, y: by + bh * 0.48 }, end: { x: bx + bw * 0.42, y: by + bh * 0.22 }, thickness: 3, color: c });
+                      page.drawLine({ start: { x: bx + bw * 0.42, y: by + bh * 0.22 }, end: { x: bx + bw * 0.84, y: by + bh * 0.78 }, thickness: 3, color: c });
+                    } else if (ann.type === 'cross') {
+                      const bx = ann.x, by = height - ann.y - ann.h, bw = ann.w, bh = ann.h;
+                      page.drawLine({ start: { x: bx + bw * 0.2, y: by + bh * 0.2 }, end: { x: bx + bw * 0.8, y: by + bh * 0.8 }, thickness: 3, color: c });
+                      page.drawLine({ start: { x: bx + bw * 0.2, y: by + bh * 0.8 }, end: { x: bx + bw * 0.8, y: by + bh * 0.2 }, thickness: 3, color: c });
+                    } else if (ann.type === 'stamp') {
+                      const sy = height - ann.y - ann.h;
+                      page.drawRectangle({
+                        x: ann.x,
+                        y: sy,
+                        width: ann.w,
+                        height: ann.h,
+                        color: rgb(1, 1, 1),
+                        borderColor: c,
+                        borderWidth: 2.5,
+                        opacity: 0.9
+                      });
+                      const safeStamp = String(ann.text || 'APPROVED').replace(/[^\x20-\x7E]/g, '');
+                      page.drawText(safeStamp, {
+                        x: ann.x + 12,
+                        y: sy + ann.h / 2 - (ann.fontSize || 18) * 0.35,
+                        size: ann.fontSize || 18,
+                        font: fontBold,
+                        color: c
+                      });
+                    } else if (ann.type === 'image' && ann.dataUrl) {
+                      try {
+                        const base64 = ann.dataUrl.split(',')[1];
+                        const binStr = atob(base64);
+                        const imgBytes = new Uint8Array(binStr.length);
+                        for (let b = 0; b < binStr.length; b++) imgBytes[b] = binStr.charCodeAt(b);
+                        const embeddedImg = ann.dataUrl.startsWith('data:image/png')
+                          ? await outDoc.embedPng(imgBytes)
+                          : await outDoc.embedJpg(imgBytes);
+                        page.drawImage(embeddedImg, {
+                          x: ann.x,
+                          y: height - ann.y - ann.h,
+                          width: ann.w,
+                          height: ann.h
+                        });
+                      } catch (imgErr) {
+                        console.warn('Could not embed editor image:', imgErr);
+                      }
+                    }
+                  }
+                } else {
+                  const txt = document.getElementById('optEditText')?.value || 'APPROVED';
+                  const fSize = parseInt(document.getElementById('optEditFontSize')?.value || '16', 10);
+                  const hexColor = document.getElementById('optEditColor')?.value || '#7C3AED';
+                  const shape = document.getElementById('optEditShape')?.value || 'banner';
+                  const pos = document.getElementById('optEditPos')?.value || 'top';
+                  const yPos = pos === 'top' ? height - 85 : (pos === 'middle' ? height / 2 : 60);
+                  const userColor = hexToPdfRgb(hexColor, rgb);
+
+                  if (shape === 'banner') {
+                    page.drawRectangle({ x: 40, y: yPos - 8, width: width - 80, height: fSize + 16, color: rgb(0.96, 0.95, 1), borderColor: userColor, borderWidth: 1.5 });
+                  } else if (shape === 'highlight') {
+                    page.drawRectangle({ x: 40, y: yPos - 6, width: width - 80, height: fSize + 12, color: rgb(1, 0.96, 0.55) });
+                  }
+                  page.drawText(txt.replace(/[^\x20-\x7E]/g, ''), { x: 52, y: yPos, size: fSize, font: fontBold, color: userColor });
                 }
-                page.drawText(txt.replace(/[^\x20-\x7E]/g, ''), { x: 52, y: yPos, size: fSize, font: fontBold, color: userColor });
               }
 
               if (tool.id === 'watermark') {
@@ -4771,6 +6230,18 @@ ${pagesHtml.join('\n')}
         } else {
           showToast('Please select or drop your file first!', '#E11D48');
           document.getElementById('fileInput').click();
+          return;
+        }
+      }
+
+      if (tool.id === 'edit-pdf') {
+        const useFallback = document.getElementById('optEditUseFallback')?.checked;
+        const primary = state.files[0];
+        const fileEdits = (state.visualEdits && primary && state.visualEdits[primary.id]) || null;
+        const hasEdits = fileEdits && Object.values(fileEdits).some(arr => arr && arr.length > 0);
+        if (!hasEdits && !useFallback && window.PDFMaxxEditor && primary && primary.ext === 'pdf') {
+          window.PDFMaxxEditor.open(primary, 1);
+          showToast('Opened Visual Click-to-Edit PDF Studio! Click "Apply & Export PDF" when done.', '#7C3AED');
           return;
         }
       }
@@ -5434,8 +6905,12 @@ ${pagesHtml.join('\n')}
 
       renderFileQueue();
       renderLivePreviewStage();
+      if (typeof updateEditPdfStatusBanner === 'function') updateEditPdfStatusBanner();
       if (!silent) {
         showToast(`Loaded sample file(s) for ${tool.title}`, tool.color);
+        if (tool.id === 'edit-pdf' && state.files[0] && window.PDFMaxxEditor) {
+          setTimeout(() => window.PDFMaxxEditor.open(state.files[0], 1), 150);
+        }
       }
     }
 
@@ -5981,40 +7456,69 @@ ${pagesHtml.join('\n')}
         case 'edit-pdf':
           box.innerHTML = `
             <div class="space-y-3 text-xs">
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <div class="sm:col-span-2">
-                  <label class="block font-semibold mb-1">Annotation Text to Add</label>
-                  <input id="optEditText" type="text" value="APPROVED FOR RELEASE — OCT 2026" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-gray-800 border border-slate-200 dark:border-gray-700 font-semibold" />
+              <div class="p-3.5 rounded-2xl bg-violet-50 dark:bg-violet-950/40 border border-violet-200 dark:border-violet-800 text-violet-900 dark:text-violet-200 flex flex-col sm:flex-row items-center justify-between gap-3">
+                <div class="space-y-1 text-center sm:text-left">
+                  <div class="flex items-center justify-center sm:justify-start gap-2">
+                    <span class="font-extrabold text-sm">Visual Click-to-Edit PDF Studio</span>
+                    <span id="editPdfStatusBadge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-600/15 text-violet-700 dark:text-violet-300">Canva-style Editor</span>
+                  </div>
+                  <span class="text-[11px] opacity-85 block">Click existing text to edit in place, move/resize images, draw freehand ink, highlight, underline &amp; insert shapes or checkmarks right on the page.</span>
                 </div>
-                <div>
-                  <label class="block font-semibold mb-1">Font Size (pt)</label>
-                  <input id="optEditFontSize" type="number" value="16" min="8" max="48" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-gray-800 border border-slate-200 dark:border-gray-700" />
-                </div>
+                <button id="openPdfStudioBtn" type="button" class="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs shrink-0 shadow flex items-center gap-1.5 transition-colors">
+                  <span>✏️ Open Visual PDF Studio</span>
+                </button>
               </div>
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <div>
-                  <label class="block font-semibold mb-1">Annotation Color</label>
-                  <input id="optEditColor" type="color" value="#7C3AED" class="w-full h-9 rounded-xl bg-slate-50 dark:bg-gray-800 border border-slate-200 dark:border-gray-700 cursor-pointer p-1" />
+              <details class="rounded-xl border border-slate-200 dark:border-gray-700 bg-slate-50/70 dark:bg-gray-800/40 p-2.5">
+                <summary class="cursor-pointer font-semibold text-slate-600 dark:text-slate-300">Quick Stamp / Banner Fallback (optional)</summary>
+                <div class="mt-3 space-y-2.5">
+                  <label class="flex items-center gap-2 font-semibold text-slate-700 dark:text-slate-200">
+                    <input id="optEditUseFallback" type="checkbox" class="rounded text-violet-600" />
+                    <span>Apply Quick Banner Stamp instead of launching Visual Studio when clicking "Edit PDF Now"</span>
+                  </label>
+                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <div class="sm:col-span-2">
+                      <label class="block font-semibold mb-1">Annotation Text to Add</label>
+                      <input id="optEditText" type="text" value="APPROVED FOR RELEASE — OCT 2026" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-gray-800 border border-slate-200 dark:border-gray-700 font-semibold" />
+                    </div>
+                    <div>
+                      <label class="block font-semibold mb-1">Font Size (pt)</label>
+                      <input id="optEditFontSize" type="number" value="16" min="8" max="48" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-gray-800 border border-slate-200 dark:border-gray-700" />
+                    </div>
+                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <div>
+                      <label class="block font-semibold mb-1">Annotation Color</label>
+                      <input id="optEditColor" type="color" value="#7C3AED" class="w-full h-9 rounded-xl bg-white dark:bg-gray-800 border border-slate-200 dark:border-gray-700 cursor-pointer p-1" />
+                    </div>
+                    <div>
+                      <label class="block font-semibold mb-1">Shape Overlay</label>
+                      <select id="optEditShape" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-gray-800 border border-slate-200 dark:border-gray-700">
+                        <option value="banner">Framed Callout Box</option>
+                        <option value="highlight">Yellow Highlight Bar</option>
+                        <option value="none">Text Only (No Shape)</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label class="block font-semibold mb-1">Vertical Position</label>
+                      <select id="optEditPos" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-gray-800 border border-slate-200 dark:border-gray-700">
+                        <option value="top">Top Margin (Y: 705)</option>
+                        <option value="middle">Center Page (Y: 400)</option>
+                        <option value="bottom">Bottom Stamp (Y: 85)</option>
+                      </select>
+                    </div>
+                  </div>
                 </div>
-                <div>
-                  <label class="block font-semibold mb-1">Shape Overlay</label>
-                  <select id="optEditShape" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-gray-800 border border-slate-200 dark:border-gray-700">
-                    <option value="banner">Framed Callout Box</option>
-                    <option value="highlight">Yellow Highlight Bar</option>
-                    <option value="none">Text Only (No Shape)</option>
-                  </select>
-                </div>
-                <div>
-                  <label class="block font-semibold mb-1">Vertical Position</label>
-                  <select id="optEditPos" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-gray-800 border border-slate-200 dark:border-gray-700">
-                    <option value="top">Top Margin (Y: 705)</option>
-                    <option value="middle">Center Page (Y: 400)</option>
-                    <option value="bottom">Bottom Stamp (Y: 85)</option>
-                  </select>
-                </div>
-              </div>
+              </details>
             </div>
           `;
+          document.getElementById('openPdfStudioBtn')?.addEventListener('click', () => {
+            if (state.files.length > 0 && window.PDFMaxxEditor) {
+              window.PDFMaxxEditor.open(state.files[0], 1);
+            } else {
+              showToast('Upload a PDF or click "Load Sample File" first!', '#7C3AED');
+            }
+          });
+          updateEditPdfStatusBanner();
           break;
 
         case 'pdf-to-jpg':
@@ -6758,14 +8262,18 @@ ${pagesHtml.join('\n')}
             ? f.pagesData[p.num - 1].plainText.slice(0, 90)
             : '';
 
+          const pageEditsCount = (state.visualEdits && state.visualEdits[f.id] && state.visualEdits[f.id][p.num])
+            ? state.visualEdits[f.id][p.num].length
+            : 0;
+
           cardsHtml.push(`
-            <div class="relative group bg-white dark:bg-gray-900 rounded-xl border border-slate-200 dark:border-gray-700 p-2.5 shadow-sm flex flex-col justify-between text-left transition-transform" style="transform: rotate(${p.rotation}deg);">
+            <div class="relative group bg-white dark:bg-gray-900 rounded-xl border ${pageEditsCount > 0 ? 'border-violet-500 ring-1 ring-violet-500/30' : 'border-slate-200 dark:border-gray-700'} p-2.5 shadow-sm flex flex-col justify-between text-left transition-transform" style="transform: rotate(${p.rotation}deg);">
               ${cropOverlay}
               ${wmOverlay}
               <div>
                 <div class="flex items-center justify-between text-[10px] font-mono text-slate-400 mb-1">
                   <span class="font-bold text-slate-700 dark:text-slate-200">Page ${p.num}</span>
-                  <span>${p.rotation ? p.rotation + '°' : ''}</span>
+                  <span>${pageEditsCount > 0 ? `<span class="px-1.5 py-0.5 rounded bg-violet-600 text-white font-sans font-bold text-[9px]">${pageEditsCount} edit${pageEditsCount > 1 ? 's' : ''}</span>` : (p.rotation ? p.rotation + '°' : '')}</span>
                 </div>
                 ${(p.thumbDataUrl || f.imageUrl)
                   ? `<img src="${p.thumbDataUrl || f.imageUrl}" alt="Page ${p.num}" class="w-full h-28 object-contain bg-white rounded border border-slate-100 dark:border-gray-800" />`
@@ -6787,6 +8295,7 @@ ${pagesHtml.join('\n')}
                   <button type="button" data-page-right="${fIdx}:${pIdx}" class="px-1 py-0.5 rounded bg-slate-100 dark:bg-gray-800 hover:bg-slate-200 font-bold" title="Move Page Later">→</button>
                 </div>
                 <div class="flex items-center gap-1">
+                  ${f.ext === 'pdf' ? `<button type="button" data-page-edit="${fIdx}:${pIdx}" class="px-1.5 py-0.5 rounded bg-violet-50 dark:bg-violet-950/60 text-violet-600 dark:text-violet-400 font-bold" title="Edit Page in Visual PDF Studio">✏️</button>` : ''}
                   <button type="button" data-page-view="${fIdx}:${pIdx}" class="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 font-bold" title="Inspect Page in Omni Viewer">👁</button>
                   <button type="button" data-page-rot="${fIdx}:${pIdx}" class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-gray-800 hover:bg-slate-200 font-bold" title="Rotate Page 90°">↻</button>
                   ${activePagesCount > 1 ? `<button type="button" data-page-del="${fIdx}:${pIdx}" class="px-1.5 py-0.5 rounded bg-rose-50 dark:bg-rose-950/60 text-rose-600 font-bold" title="Delete Page">✕</button>` : ''}
@@ -6797,7 +8306,29 @@ ${pagesHtml.join('\n')}
         });
       });
 
-      stage.innerHTML = `<div class="w-full grid grid-cols-2 sm:grid-cols-3 gap-2.5">${cardsHtml.join('')}</div>`;
+      const editStudioBanner = (tool.id === 'edit-pdf' && state.files[0]?.ext === 'pdf')
+        ? `<div class="w-full mb-2.5 p-2.5 rounded-xl bg-violet-600/10 border border-violet-400/40 flex items-center justify-between gap-2 text-xs">
+             <span class="font-semibold text-violet-800 dark:text-violet-200">Click any page's ✏️ button to edit text, images, ink &amp; shapes</span>
+             <button type="button" id="stageOpenStudioBtn" class="px-3 py-1 rounded-lg bg-violet-600 hover:bg-violet-700 text-white font-bold text-[11px] shrink-0">Open Studio</button>
+           </div>`
+        : '';
+
+      stage.innerHTML = `${editStudioBanner}<div class="w-full grid grid-cols-2 sm:grid-cols-3 gap-2.5">${cardsHtml.join('')}</div>`;
+
+      document.getElementById('stageOpenStudioBtn')?.addEventListener('click', () => {
+        if (state.files[0] && window.PDFMaxxEditor) {
+          window.PDFMaxxEditor.open(state.files[0], 1);
+        }
+      });
+
+      stage.querySelectorAll('[data-page-edit]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const [fIdx, pIdx] = btn.getAttribute('data-page-edit').split(':').map(Number);
+          if (state.files[fIdx] && window.PDFMaxxEditor) {
+            window.PDFMaxxEditor.open(state.files[fIdx], pIdx + 1);
+          }
+        });
+      });
 
       stage.querySelectorAll('[data-page-view]').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -7369,8 +8900,32 @@ ${pagesHtml.join('\n')}
       await state.inspectPromise;
       renderFileQueue();
       renderLivePreviewStage();
+      updateEditPdfStatusBanner();
       showToast(`Loaded ${fileList.length} file(s) (${state.files.reduce((a, b) => a + (b.pageCount || 1), 0)} pages) into ${tool.title}`, tool.color);
+      if (tool.id === 'edit-pdf' && state.files[0] && state.files[0].ext === 'pdf' && window.PDFMaxxEditor) {
+        setTimeout(() => window.PDFMaxxEditor.open(state.files[0], 1), 150);
+      }
     }
+
+    function updateEditPdfStatusBanner() {
+      const badge = document.getElementById('editPdfStatusBadge');
+      if (!badge || !state.files[0]) return;
+      const editsMap = (state.visualEdits && state.visualEdits[state.files[0].id]) || {};
+      const totalEdits = Object.values(editsMap).reduce((sum, arr) => sum + (arr ? arr.length : 0), 0);
+      const editedPages = Object.keys(editsMap).filter(k => editsMap[k] && editsMap[k].length > 0).length;
+      if (totalEdits > 0) {
+        badge.textContent = `${totalEdits} edit${totalEdits > 1 ? 's' : ''} on ${editedPages} page${editedPages > 1 ? 's' : ''}`;
+        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white';
+      } else {
+        badge.textContent = 'Canva-style Editor';
+        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-600/15 text-violet-700 dark:text-violet-300';
+      }
+    }
+
+    window.renderLivePreviewStage = renderLivePreviewStage;
+    window.openToolWorkspace = openToolWorkspace;
+    window.executeActiveTool = executeActiveTool;
+    window.updateEditPdfStatusBanner = updateEditPdfStatusBanner;
 
     window.addEventListener('DOMContentLoaded', initApp);
 

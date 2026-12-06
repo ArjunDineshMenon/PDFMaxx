@@ -1121,20 +1121,196 @@ ${pagesHtml.join('\n')}
               }
 
               if (tool.id === 'edit-pdf') {
-                const txt = document.getElementById('optEditText')?.value || 'APPROVED';
-                const fSize = parseInt(document.getElementById('optEditFontSize')?.value || '16', 10);
-                const hexColor = document.getElementById('optEditColor')?.value || '#7C3AED';
-                const shape = document.getElementById('optEditShape')?.value || 'banner';
-                const pos = document.getElementById('optEditPos')?.value || 'top';
-                const yPos = pos === 'top' ? height - 85 : (pos === 'middle' ? height / 2 : 60);
-                const userColor = hexToPdfRgb(hexColor, rgb);
+                const fileVisualEdits = (state.visualEdits && state.visualEdits[primaryFile.id]) || null;
+                const hasAnyVisualEdits = fileVisualEdits && Object.values(fileVisualEdits).some(arr => arr && arr.length > 0);
 
-                if (shape === 'banner') {
-                  page.drawRectangle({ x: 40, y: yPos - 8, width: width - 80, height: fSize + 16, color: rgb(0.96, 0.95, 1), borderColor: userColor, borderWidth: 1.5 });
-                } else if (shape === 'highlight') {
-                  page.drawRectangle({ x: 40, y: yPos - 6, width: width - 80, height: fSize + 12, color: rgb(1, 0.96, 0.55) });
+                if (hasAnyVisualEdits) {
+                  const pageAnns = fileVisualEdits[meta.num] || [];
+                  for (const ann of pageAnns) {
+                    const c = hexToPdfRgb(ann.color || '#1E293B', rgb);
+
+                    if (ann.type === 'whiteout') {
+                      page.drawRectangle({
+                        x: ann.x,
+                        y: height - ann.y - ann.h,
+                        width: ann.w,
+                        height: ann.h,
+                        color: rgb(1, 1, 1)
+                      });
+                    } else if (ann.type === 'highlight') {
+                      const fc = hexToPdfRgb(ann.fillColor || '#FEF08A', rgb);
+                      page.drawRectangle({
+                        x: ann.x,
+                        y: height - ann.y - ann.h,
+                        width: ann.w,
+                        height: ann.h,
+                        color: fc,
+                        opacity: 0.42
+                      });
+                    } else if (ann.type === 'text' || ann.type === 'replace-text') {
+                      if (ann.type === 'replace-text') {
+                        const bgColorPdf = hexToPdfRgb(ann.bgColor || '#FFFFFF', rgb);
+                        page.drawRectangle({
+                          x: ann.x,
+                          y: height - ann.y - ann.h,
+                          width: ann.w,
+                          height: ann.h,
+                          color: bgColorPdf
+                        });
+                      }
+                      let chosenFont = fontReg;
+                      if (ann.fontFamily === 'Times') {
+                        chosenFont = await outDoc.embedFont(ann.bold ? StandardFonts.TimesRomanBold : (ann.italic ? StandardFonts.TimesRomanItalic : StandardFonts.TimesRoman));
+                      } else if (ann.fontFamily === 'Courier') {
+                        chosenFont = await outDoc.embedFont(ann.bold ? StandardFonts.CourierBold : (ann.italic ? StandardFonts.CourierOblique : StandardFonts.Courier));
+                      } else if (ann.bold && ann.italic) {
+                        chosenFont = await outDoc.embedFont(StandardFonts.HelveticaBoldOblique);
+                      } else if (ann.bold) {
+                        chosenFont = fontBold;
+                      } else if (ann.italic) {
+                        chosenFont = await outDoc.embedFont(StandardFonts.HelveticaOblique);
+                      }
+
+                      const fSize = ann.fontSize || 16;
+                      const textLines = String(ann.text || '').split('\n');
+                      let curY = height - ann.y - fSize * 0.88;
+                      for (const tLine of textLines) {
+                        const safeLine = tLine.replace(/[^\x20-\x7E]/g, '');
+                        if (safeLine) {
+                          page.drawText(safeLine, {
+                            x: ann.x + 2,
+                            y: curY,
+                            size: fSize,
+                            font: chosenFont,
+                            color: c
+                          });
+                        }
+                        curY -= fSize * 1.15;
+                      }
+                    } else if (ann.type === 'rect') {
+                      const hasFill = ann.fillColor && ann.fillColor !== 'transparent';
+                      page.drawRectangle({
+                        x: ann.x,
+                        y: height - ann.y - ann.h,
+                        width: ann.w,
+                        height: ann.h,
+                        borderColor: c,
+                        borderWidth: ann.strokeWidth || 2,
+                        color: hasFill ? hexToPdfRgb(ann.fillColor, rgb) : undefined,
+                        opacity: hasFill ? 0.25 : undefined
+                      });
+                    } else if (ann.type === 'circle') {
+                      const hasFill = ann.fillColor && ann.fillColor !== 'transparent';
+                      page.drawEllipse({
+                        x: ann.x + ann.w / 2,
+                        y: height - ann.y - ann.h / 2,
+                        xScale: ann.w / 2,
+                        yScale: ann.h / 2,
+                        borderColor: c,
+                        borderWidth: ann.strokeWidth || 2,
+                        color: hasFill ? hexToPdfRgb(ann.fillColor, rgb) : undefined,
+                        opacity: hasFill ? 0.25 : undefined
+                      });
+                    } else if (['line', 'arrow', 'underline', 'strike'].includes(ann.type)) {
+                      const sx = ann.x1, sy = height - ann.y1;
+                      const ex = ann.x2, ey = height - ann.y2;
+                      page.drawLine({
+                        start: { x: sx, y: sy },
+                        end: { x: ex, y: ey },
+                        thickness: ann.strokeWidth || 2.5,
+                        color: c
+                      });
+                      if (ann.type === 'arrow') {
+                        const angle = Math.atan2(ey - sy, ex - sx);
+                        const headLen = 10 + (ann.strokeWidth || 2);
+                        page.drawLine({
+                          start: { x: ex, y: ey },
+                          end: { x: ex - headLen * Math.cos(angle - Math.PI / 6), y: ey - headLen * Math.sin(angle - Math.PI / 6) },
+                          thickness: ann.strokeWidth || 2.5,
+                          color: c
+                        });
+                        page.drawLine({
+                          start: { x: ex, y: ey },
+                          end: { x: ex - headLen * Math.cos(angle + Math.PI / 6), y: ey - headLen * Math.sin(angle + Math.PI / 6) },
+                          thickness: ann.strokeWidth || 2.5,
+                          color: c
+                        });
+                      }
+                    } else if (ann.type === 'draw' && ann.points && ann.points.length > 1) {
+                      for (let pIdx = 1; pIdx < ann.points.length; pIdx++) {
+                        const p1 = ann.points[pIdx - 1];
+                        const p2 = ann.points[pIdx];
+                        page.drawLine({
+                          start: { x: p1.x, y: height - p1.y },
+                          end: { x: p2.x, y: height - p2.y },
+                          thickness: ann.strokeWidth || 3,
+                          color: c
+                        });
+                      }
+                    } else if (ann.type === 'check') {
+                      const bx = ann.x, by = height - ann.y - ann.h, bw = ann.w, bh = ann.h;
+                      page.drawLine({ start: { x: bx + bw * 0.18, y: by + bh * 0.48 }, end: { x: bx + bw * 0.42, y: by + bh * 0.22 }, thickness: 3, color: c });
+                      page.drawLine({ start: { x: bx + bw * 0.42, y: by + bh * 0.22 }, end: { x: bx + bw * 0.84, y: by + bh * 0.78 }, thickness: 3, color: c });
+                    } else if (ann.type === 'cross') {
+                      const bx = ann.x, by = height - ann.y - ann.h, bw = ann.w, bh = ann.h;
+                      page.drawLine({ start: { x: bx + bw * 0.2, y: by + bh * 0.2 }, end: { x: bx + bw * 0.8, y: by + bh * 0.8 }, thickness: 3, color: c });
+                      page.drawLine({ start: { x: bx + bw * 0.2, y: by + bh * 0.8 }, end: { x: bx + bw * 0.8, y: by + bh * 0.2 }, thickness: 3, color: c });
+                    } else if (ann.type === 'stamp') {
+                      const sy = height - ann.y - ann.h;
+                      page.drawRectangle({
+                        x: ann.x,
+                        y: sy,
+                        width: ann.w,
+                        height: ann.h,
+                        color: rgb(1, 1, 1),
+                        borderColor: c,
+                        borderWidth: 2.5,
+                        opacity: 0.9
+                      });
+                      const safeStamp = String(ann.text || 'APPROVED').replace(/[^\x20-\x7E]/g, '');
+                      page.drawText(safeStamp, {
+                        x: ann.x + 12,
+                        y: sy + ann.h / 2 - (ann.fontSize || 18) * 0.35,
+                        size: ann.fontSize || 18,
+                        font: fontBold,
+                        color: c
+                      });
+                    } else if (ann.type === 'image' && ann.dataUrl) {
+                      try {
+                        const base64 = ann.dataUrl.split(',')[1];
+                        const binStr = atob(base64);
+                        const imgBytes = new Uint8Array(binStr.length);
+                        for (let b = 0; b < binStr.length; b++) imgBytes[b] = binStr.charCodeAt(b);
+                        const embeddedImg = ann.dataUrl.startsWith('data:image/png')
+                          ? await outDoc.embedPng(imgBytes)
+                          : await outDoc.embedJpg(imgBytes);
+                        page.drawImage(embeddedImg, {
+                          x: ann.x,
+                          y: height - ann.y - ann.h,
+                          width: ann.w,
+                          height: ann.h
+                        });
+                      } catch (imgErr) {
+                        console.warn('Could not embed editor image:', imgErr);
+                      }
+                    }
+                  }
+                } else {
+                  const txt = document.getElementById('optEditText')?.value || 'APPROVED';
+                  const fSize = parseInt(document.getElementById('optEditFontSize')?.value || '16', 10);
+                  const hexColor = document.getElementById('optEditColor')?.value || '#7C3AED';
+                  const shape = document.getElementById('optEditShape')?.value || 'banner';
+                  const pos = document.getElementById('optEditPos')?.value || 'top';
+                  const yPos = pos === 'top' ? height - 85 : (pos === 'middle' ? height / 2 : 60);
+                  const userColor = hexToPdfRgb(hexColor, rgb);
+
+                  if (shape === 'banner') {
+                    page.drawRectangle({ x: 40, y: yPos - 8, width: width - 80, height: fSize + 16, color: rgb(0.96, 0.95, 1), borderColor: userColor, borderWidth: 1.5 });
+                  } else if (shape === 'highlight') {
+                    page.drawRectangle({ x: 40, y: yPos - 6, width: width - 80, height: fSize + 12, color: rgb(1, 0.96, 0.55) });
+                  }
+                  page.drawText(txt.replace(/[^\x20-\x7E]/g, ''), { x: 52, y: yPos, size: fSize, font: fontBold, color: userColor });
                 }
-                page.drawText(txt.replace(/[^\x20-\x7E]/g, ''), { x: 52, y: yPos, size: fSize, font: fontBold, color: userColor });
               }
 
               if (tool.id === 'watermark') {
@@ -1345,6 +1521,18 @@ ${pagesHtml.join('\n')}
         } else {
           showToast('Please select or drop your file first!', '#E11D48');
           document.getElementById('fileInput').click();
+          return;
+        }
+      }
+
+      if (tool.id === 'edit-pdf') {
+        const useFallback = document.getElementById('optEditUseFallback')?.checked;
+        const primary = state.files[0];
+        const fileEdits = (state.visualEdits && primary && state.visualEdits[primary.id]) || null;
+        const hasEdits = fileEdits && Object.values(fileEdits).some(arr => arr && arr.length > 0);
+        if (!hasEdits && !useFallback && window.PDFMaxxEditor && primary && primary.ext === 'pdf') {
+          window.PDFMaxxEditor.open(primary, 1);
+          showToast('Opened Visual Click-to-Edit PDF Studio! Click "Apply & Export PDF" when done.', '#7C3AED');
           return;
         }
       }

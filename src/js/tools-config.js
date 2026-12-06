@@ -128,14 +128,14 @@
       },
       {
         id: 'edit-pdf',
-        title: 'Edit PDF',
-        desc: 'Add text, images, shapes or freehand annotations to a PDF document. Edit the size, font, and color of the added content.',
+        title: 'Edit PDF (Visual Studio)',
+        desc: 'Canva-style Click-to-Edit PDF Studio: edit existing text in place, move/resize images, draw freehand, highlight, underline & add shapes or checkmarks.',
         category: 'Edit & Annotate',
         color: '#7C3AED', // Vivid Violet
         badgeBg: 'rgba(124, 58, 237, 0.12)',
         accept: '.pdf',
         multiple: true,
-        isNew: false,
+        isNew: true,
         icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/>'
       },
       {
