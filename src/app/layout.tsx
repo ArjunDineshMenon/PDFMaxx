@@ -6,6 +6,7 @@ import { Header } from '@/components/Header';
 import { OmniViewerModal } from '@/components/OmniViewerModal';
 import { PdfEditorModal } from '@/components/PdfEditorModal';
 import { ToastBanner } from '@/components/ToastBanner';
+import { VaultDrawer } from '@/components/VaultDrawer';
 import './globals.css';
 
 const inter = Inter({
@@ -57,6 +58,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <Footer />
         <OmniViewerModal />
         <PdfEditorModal />
+        <VaultDrawer />
         <ToastBanner />
       </body>
     </html>

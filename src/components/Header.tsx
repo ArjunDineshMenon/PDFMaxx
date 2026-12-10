@@ -3,6 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { PrivacyBadge } from '@/components/PrivacyBadge';
 import { TOOLS } from '@/lib/tools-config';
 import { useAppStore } from '@/store/useAppStore';
 
@@ -28,6 +29,8 @@ export function Header() {
   const theme = useAppStore((s) => s.theme);
   const toggleTheme = useAppStore((s) => s.toggleTheme);
   const setSelectedCategory = useAppStore((s) => s.setSelectedCategory);
+  const vaultEntries = useAppStore((s) => s.vaultEntries);
+  const setVaultOpen = useAppStore((s) => s.setVaultOpen);
 
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [showIosModal, setShowIosModal] = useState(false);
@@ -130,7 +133,24 @@ export function Header() {
             </button>
           </nav>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
+            <PrivacyBadge />
+
+            <button
+              type="button"
+              onClick={() => setVaultOpen(true)}
+              aria-label="Open Local File Vault"
+              className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-gray-700 transition-colors"
+            >
+              <span>🗄️</span>
+              <span className="hidden sm:inline">Vault</span>
+              {vaultEntries.length > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white leading-none">
+                  {vaultEntries.length}
+                </span>
+              )}
+            </button>
+
             {canInstall && (
               <button
                 type="button"

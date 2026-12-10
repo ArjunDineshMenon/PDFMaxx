@@ -25,9 +25,11 @@ export interface ToolRunOptions {
   splitMode?: 'range' | 'zip_all' | 'first' | 'odd' | 'even';
   splitRange?: string;
   // Compress PDF
-  compressLevel?: 'extreme' | 'recommended' | 'less';
+  compressLevel?: 'extreme' | 'recommended' | 'less' | 'target';
+  compressTargetKb?: number;
   // Compress Image
-  imgCompressMode?: 'balanced' | 'high' | 'max';
+  imgCompressMode?: 'balanced' | 'high' | 'max' | 'target';
+  imgTargetKb?: number;
   imgFormat?: 'auto' | 'webp' | 'jpeg' | 'png';
   imgResize?: string;
   imgQuality?: number;
@@ -365,6 +367,63 @@ export async function compressSingleImageFile(
     savedBytes,
     savedPercent,
     dataUrl,
+    qualityUsed: targetQuality,
+  };
+}
+
+export async function compressImageToTargetSize(
+  fileItem: UploadedFileItem,
+  targetKb: number,
+  options: { format?: string; initialMaxDimension?: number; bgColor?: string } = {},
+  onProgress?: (msg: string) => void
+) {
+  const targetBytes = Math.max(5 * 1024, Math.round(targetKb * 1024));
+  const format = options.format || 'auto';
+  const dimCandidates = [options.initialMaxDimension || 1920, 1440, 1080, 800, 560, 380].filter(
+    (v, idx, arr) => v > 0 && arr.indexOf(v) === idx
+  );
+
+  let bestUnderTarget: Awaited<ReturnType<typeof compressSingleImageFile>> | null = null;
+  let smallestOverall: Awaited<ReturnType<typeof compressSingleImageFile>> | null = null;
+
+  for (const dim of dimCandidates) {
+    let low = 0.14;
+    let high = 0.94;
+    let dimBest: Awaited<ReturnType<typeof compressSingleImageFile>> | null = null;
+
+    for (let step = 0; step < 6; step++) {
+      const mid = Math.round(((low + high) / 2) * 100) / 100;
+      onProgress?.(`Targeting < ${targetKb} KB (dim ${dim}px, q=${Math.round(mid * 100)}%)...`);
+      const res = await compressSingleImageFile(fileItem, {
+        quality: mid,
+        format,
+        maxDimension: dim,
+        bgColor: options.bgColor || '#FFFFFF',
+      });
+
+      if (!smallestOverall || res.compressedSize < smallestOverall.compressedSize) {
+        smallestOverall = res;
+      }
+      if (res.compressedSize <= targetBytes) {
+        dimBest = res;
+        low = mid + 0.02;
+      } else {
+        high = mid - 0.02;
+      }
+      if (high < low) break;
+    }
+
+    if (dimBest) {
+      bestUnderTarget = dimBest;
+      break;
+    }
+  }
+
+  const chosen = bestUnderTarget || smallestOverall!;
+  return {
+    ...chosen,
+    targetKb,
+    hitTarget: chosen.compressedSize <= targetBytes,
   };
 }
 
@@ -819,6 +878,7 @@ ${pagesHtml.join('\n')}
     const formatChoice = opts.imgFormat || 'auto';
     const resizeChoice = opts.imgResize || '1920';
     const customQuality = (opts.imgQuality ?? 82) / 100;
+    const targetKb = opts.imgTargetKb && opts.imgTargetKb > 0 ? opts.imgTargetKb : 0;
 
     let targetQuality = customQuality;
     let maxDim = resizeChoice === 'original' ? 0 : parseInt(resizeChoice, 10);
@@ -835,7 +895,10 @@ ${pagesHtml.join('\n')}
 
     if (totalFiles === 1) {
       setProgress?.(`Compressing ${primaryFile.name}...`);
-      const comp = await compressSingleImageFile(primaryFile, compOpts);
+      const comp =
+        mode === 'target' && targetKb > 0
+          ? await compressImageToTargetSize(primaryFile, targetKb, { format: formatChoice, initialMaxDimension: maxDim || 1920 }, setProgress)
+          : await compressSingleImageFile(primaryFile, compOpts);
       outBytes = comp.bytes;
       outMime = comp.mime;
       outExt = comp.ext;
@@ -844,17 +907,22 @@ ${pagesHtml.join('\n')}
       const pctSaved = comp.savedPercent;
       const savedStr = formatBytes(Math.abs(comp.savedBytes));
       const diffText = comp.savedBytes >= 0 ? `reduced by ${pctSaved}% (saved ${savedStr})` : 're-encoded at high quality';
-      resultSummary = `Compressed ${primaryFile.name} from ${formatBytes(primaryFile.size)} down to ${formatBytes(comp.compressedSize)} (${diffText}). Dimensions: ${comp.width}×${comp.height} px.`;
+      const targetNote =
+        mode === 'target' && targetKb > 0
+          ? ` Target < ${targetKb} KB ${comp.compressedSize <= targetKb * 1024 ? 'achieved' : 'closest match'}.`
+          : '';
+      resultSummary = `Compressed ${primaryFile.name} from ${formatBytes(primaryFile.size)} down to ${formatBytes(comp.compressedSize)} (${diffText}). Dimensions: ${comp.width}×${comp.height} px.${targetNote}`;
       richTextPreview = [
         `Image Compression Report for ${primaryFile.name}`,
         `====================================================`,
         `• Original Size:        ${formatBytes(primaryFile.size)} (${primaryFile.size.toLocaleString()} bytes)`,
         `• Compressed Size:      ${formatBytes(comp.compressedSize)} (${comp.compressedSize.toLocaleString()} bytes)`,
         `• Net File Reduction:   ${comp.savedBytes >= 0 ? `-${pctSaved}%` : '+0%'} (${savedStr} saved)`,
+        ...(mode === 'target' && targetKb > 0 ? [`• Target Size Limit:    < ${targetKb} KB (${comp.compressedSize <= targetKb * 1024 ? 'Met' : 'Closest achievable'})`] : []),
         `• Original Resolution:  ${comp.origWidth} × ${comp.origHeight} px`,
         `• Output Resolution:    ${comp.width} × ${comp.height} px`,
         `• Output Format:        ${comp.ext.toUpperCase()} (${comp.mime})`,
-        `• Compression Quality:  ${Math.round(targetQuality * 100)}%`,
+        `• Compression Quality:  ${Math.round((comp.qualityUsed || targetQuality) * 100)}%`,
         `• Visual Fidelity:      Visually Lossless`,
       ].join('\n');
 
@@ -876,7 +944,10 @@ ${pagesHtml.join('\n')}
       for (let i = 0; i < totalFiles; i++) {
         const fileItem = targetFiles[i];
         setProgress?.(`Compressing ${i + 1}/${totalFiles}: ${fileItem.name}...`);
-        const comp = await compressSingleImageFile(fileItem, compOpts);
+        const comp =
+          mode === 'target' && targetKb > 0
+            ? await compressImageToTargetSize(fileItem, targetKb, { format: formatChoice, initialMaxDimension: maxDim || 1920 })
+            : await compressSingleImageFile(fileItem, compOpts);
         totalOrig += fileItem.size;
         totalComp += comp.compressedSize;
         const cleanBase = (fileItem.name || `image_${i + 1}`).replace(/\.[^.]+$/, '');
@@ -1177,7 +1248,69 @@ ${pagesHtml.join('\n')}
     } else if (tool.id === 'compress-pdf') {
       const level = opts.compressLevel || 'recommended';
       const totalP = primaryFile.pageCount || 1;
-      if ((level === 'extreme' || level === 'recommended') && totalP <= 85) {
+      const targetKb = opts.compressTargetKb && opts.compressTargetKb > 0 ? opts.compressTargetKb : 0;
+
+      if (level === 'target' && targetKb > 0) {
+        const targetBytes = Math.max(10 * 1024, Math.round(targetKb * 1024));
+        const srcDoc = await PDFDocument.load(primaryFile.bytes, { ignoreEncryption: true });
+        srcDoc.setTitle('');
+        srcDoc.setAuthor('');
+        srcDoc.setSubject('');
+        srcDoc.setKeywords([]);
+        const streamBytes = await srcDoc.save({ useObjectStreams: true });
+
+        if (streamBytes.length <= targetBytes || totalP > 50) {
+          outBytes = streamBytes;
+        } else {
+          const tiers = [
+            { scale: 1.4, q: 0.8 },
+            { scale: 1.2, q: 0.68 },
+            { scale: 1.0, q: 0.56 },
+            { scale: 0.85, q: 0.45 },
+            { scale: 0.7, q: 0.36 },
+            { scale: 0.55, q: 0.28 },
+          ];
+          const buildTierPdf = async (scale: number, q: number) => {
+            const tierDoc = await PDFDocument.create();
+            for (let p = 1; p <= totalP; p++) {
+              const rendered = await renderPdfPageToJpeg(primaryFile.bytes, p, scale, q);
+              if (rendered?.bytes) {
+                const pInfo = primaryFile.pagesData?.[p - 1] || { width: 612, height: 792 };
+                const page = tierDoc.addPage([pInfo.width || 612, pInfo.height || 792]);
+                const jpgEmbed = await tierDoc.embedJpg(rendered.bytes);
+                page.drawImage(jpgEmbed, { x: 0, y: 0, width: page.getWidth(), height: page.getHeight() });
+              }
+            }
+            return tierDoc.save({ useObjectStreams: true });
+          };
+
+          let lo = 0;
+          let hi = tiers.length - 1;
+          let bestBytes: Uint8Array | null = null;
+          let smallestBytes: Uint8Array = streamBytes;
+
+          while (lo <= hi) {
+            const mid = Math.floor((lo + hi) / 2);
+            const t = tiers[mid];
+            setProgress?.(`Targeting < ${targetKb} KB (tier ${mid + 1}/${tiers.length})...`);
+            const candidate = await buildTierPdf(t.scale, t.q);
+            if (candidate.length < smallestBytes.length) smallestBytes = candidate;
+            if (candidate.length <= targetBytes) {
+              bestBytes = candidate;
+              hi = mid - 1; // Try higher quality tier
+            } else {
+              lo = mid + 1; // Need stronger compression
+            }
+          }
+          outBytes = bestBytes || smallestBytes;
+        }
+        const savedBytes = Math.max(0, primaryFile.size - outBytes.length);
+        outFilename = `${baseName}_compressed.pdf`;
+        resultSummary =
+          outBytes.length <= targetBytes
+            ? `Compressed ${primaryFile.name} to ${formatBytes(outBytes.length)} (under ${targetKb} KB target, saved ${formatBytes(savedBytes)}).`
+            : `Compressed ${primaryFile.name} from ${formatBytes(primaryFile.size)} to ${formatBytes(outBytes.length)} (closest achievable to ${targetKb} KB target).`;
+      } else if ((level === 'extreme' || level === 'recommended') && totalP <= 85) {
         const scale = level === 'extreme' ? 0.95 : 1.2;
         const jpgQual = level === 'extreme' ? 0.48 : 0.68;
         for (let p = 1; p <= totalP; p++) {
@@ -1199,12 +1332,14 @@ ${pagesHtml.join('\n')}
         srcDoc.setKeywords([]);
         outBytes = await srcDoc.save({ useObjectStreams: true });
       }
-      const savedBytes = Math.max(0, primaryFile.size - outBytes.length);
       outFilename = `${baseName}_compressed.pdf`;
-      resultSummary =
-        savedBytes > 0
-          ? `Compressed ${primaryFile.name} from ${formatBytes(primaryFile.size)} to ${formatBytes(outBytes.length)} (saved ${formatBytes(savedBytes)}).`
-          : `Optimized object streams and stripped metadata across ${totalP} page(s) (${formatBytes(outBytes.length)}).`;
+      if (!resultSummary) {
+        const savedBytes = Math.max(0, primaryFile.size - outBytes.length);
+        resultSummary =
+          savedBytes > 0
+            ? `Compressed ${primaryFile.name} from ${formatBytes(primaryFile.size)} to ${formatBytes(outBytes.length)} (saved ${formatBytes(savedBytes)}).`
+            : `Optimized object streams and stripped metadata across ${totalP} page(s) (${formatBytes(outBytes.length)}).`;
+      }
     } else if (tool.id === 'jpg-to-pdf' || tool.id === 'scan-to-pdf') {
       const margin = opts.jpgMargin ?? 24;
       const isLandscape = opts.jpgOrient === 'landscape';

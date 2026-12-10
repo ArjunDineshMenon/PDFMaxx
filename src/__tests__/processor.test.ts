@@ -130,4 +130,18 @@ describe('processor core workflows', () => {
     expect(cmpRes.filename).toBe('v1_comparison_report.pdf');
     expect(cmpRes.richText).toContain('SIDE-BY-SIDE DOCUMENT COMPARISON REPORT');
   });
+
+  it('compresses a PDF cleanly under Target Size (< KB) when stream optimization meets target', async () => {
+    const f1 = await createTestFileItem('target.pdf', 'executive');
+    const res = await processToolOnFiles(
+      getToolById('compress-pdf')!,
+      [f1],
+      makeCtx({ options: { compressLevel: 'target', compressTargetKb: 200 } })
+    );
+
+    expect(res.ext).toBe('pdf');
+    expect(res.bytes.length).toBeLessThanOrEqual(200 * 1024);
+    expect(res.summary).toContain('200 KB target');
+    expect((await PDFDocument.load(res.bytes)).getPageCount()).toBe(3);
+  });
 });

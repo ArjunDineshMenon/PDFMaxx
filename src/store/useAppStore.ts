@@ -1,6 +1,7 @@
 'use client';
 
 import { create } from 'zustand';
+import { clearVault, type VaultEntryMeta } from '@/lib/vault';
 
 export interface PageMeta {
   num: number;
@@ -89,6 +90,13 @@ export interface EditorModalRequest {
   page: number;
 }
 
+export interface NetworkStats {
+  bytesUploaded: number;
+  externalRequests: number;
+  localRequests: number;
+  filesProcessedLocally: number;
+}
+
 interface AppStoreState {
   theme: 'light' | 'dark';
   searchQuery: string;
@@ -101,6 +109,9 @@ interface AppStoreState {
   toast: ToastState;
   viewerModal: ViewerModalRequest;
   editorModal: EditorModalRequest;
+  networkStats: NetworkStats;
+  vaultEntries: VaultEntryMeta[];
+  vaultOpen: boolean;
 
   setTheme: (theme: 'light' | 'dark') => void;
   toggleTheme: () => void;
@@ -129,6 +140,11 @@ interface AppStoreState {
   closeViewer: () => void;
   openEditor: (file: UploadedFileItem, page?: number) => void;
   closeEditor: () => void;
+  recordNetworkEvent: (evt: { isLocal: boolean; uploadedBytes: number; url?: string }) => void;
+  incrementFilesProcessedLocally: (count?: number) => void;
+  setVaultEntries: (entries: VaultEntryMeta[]) => void;
+  setVaultOpen: (open: boolean) => void;
+  wipeAllLocalData: () => Promise<void>;
 }
 
 let toastTimer: ReturnType<typeof setTimeout> | null = null;
@@ -159,6 +175,9 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
   toast: { visible: false, message: '', color: '#10B981' },
   viewerModal: { isOpen: false, file: null, page: 1, mode: 'render' },
   editorModal: { isOpen: false, file: null, page: 1 },
+  networkStats: { bytesUploaded: 0, externalRequests: 0, localRequests: 0, filesProcessedLocally: 0 },
+  vaultEntries: [],
+  vaultOpen: false,
 
   setTheme: (theme) => set({ theme }),
   toggleTheme: () => {
@@ -333,4 +352,46 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
     }),
 
   closeEditor: () => set((s) => ({ editorModal: { ...s.editorModal, isOpen: false } })),
+
+  recordNetworkEvent: ({ isLocal, uploadedBytes }) =>
+    set((s) => ({
+      networkStats: {
+        ...s.networkStats,
+        bytesUploaded: s.networkStats.bytesUploaded + uploadedBytes,
+        externalRequests: s.networkStats.externalRequests + (isLocal ? 0 : 1),
+        localRequests: s.networkStats.localRequests + (isLocal ? 1 : 0),
+      },
+    })),
+
+  incrementFilesProcessedLocally: (count = 1) =>
+    set((s) => ({
+      networkStats: {
+        ...s.networkStats,
+        filesProcessedLocally: s.networkStats.filesProcessedLocally + count,
+      },
+    })),
+
+  setVaultEntries: (vaultEntries) => set({ vaultEntries }),
+  setVaultOpen: (vaultOpen) => set({ vaultOpen }),
+
+  wipeAllLocalData: async () => {
+    await clearVault();
+    const prev = get().lastOutput;
+    if (prev?.blobUrl) {
+      try {
+        URL.revokeObjectURL(prev.blobUrl);
+      } catch {
+        // Ignore
+      }
+    }
+    set({
+      files: [],
+      lastOutput: null,
+      signatureDataUrl: null,
+      visualEdits: {},
+      formFields: DEFAULT_FORM_FIELDS,
+      vaultEntries: [],
+    });
+    get().showToast('All local files, edits & vault history wiped!', '#10B981');
+  },
 }));

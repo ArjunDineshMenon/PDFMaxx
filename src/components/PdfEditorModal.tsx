@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { PDFMaxxEditor } from '@/lib/pdf-editor';
 import { executeToolWorkflow } from '@/lib/processor';
 import { getToolById } from '@/lib/tools-config';
+import { saveToVault } from '@/lib/vault';
 import { useAppStore } from '@/store/useAppStore';
 
 export function PdfEditorModal() {
@@ -28,6 +29,21 @@ export function PdfEditorModal() {
             formFields: store.formFields,
           });
           store.setLastOutput(result);
+          store.incrementFilesProcessedLocally(store.files.length);
+          saveToVault({
+            toolId: editTool.id,
+            toolTitle: editTool.title,
+            filename: result.filename,
+            mime: result.mime,
+            ext: result.ext,
+            size: result.bytes.length,
+            summary: result.summary,
+            bytes: result.bytes,
+          })
+            .then((entries) => {
+              if (entries.length > 0) store.setVaultEntries(entries);
+            })
+            .catch(() => {});
           store.showToast('Visual PDF edits exported! Ready to download.', '#7C3AED');
           if (!pathname.includes('/tools/edit-pdf')) {
             router.push('/tools/edit-pdf');

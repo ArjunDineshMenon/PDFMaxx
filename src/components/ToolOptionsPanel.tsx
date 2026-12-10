@@ -196,36 +196,78 @@ export function ToolOptionsPanel({ tool, options, onChange }: ToolOptionsPanelPr
 
     case 'compress-pdf': {
       const level = options.compressLevel ?? 'recommended';
+      const targetKb = options.compressTargetKb ?? 500;
       return (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-          {[
-            { val: 'extreme' as const, label: 'Extreme', desc: 'Less quality, highest compression (~68% smaller)' },
-            { val: 'recommended' as const, label: 'Recommended', desc: 'Good quality, strong compression (~45% smaller)' },
-            { val: 'less' as const, label: 'Lossless Light', desc: 'High quality, stream cleanup (~22% smaller)' },
-          ].map((item) => {
-            const active = level === item.val;
-            return (
-              <label
-                key={item.val}
-                className={`p-3 rounded-xl cursor-pointer flex flex-col gap-1 ${
-                  active
-                    ? 'border-2 border-emerald-500 bg-emerald-50/40 dark:bg-emerald-950/30'
-                    : 'border border-slate-200 dark:border-gray-700 bg-slate-50 dark:bg-gray-800/60'
-                }`}
-              >
-                <div className="flex items-center gap-2 font-bold text-emerald-600">
+        <div className="space-y-3 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            {[
+              { val: 'extreme' as const, label: 'Extreme', desc: 'Less quality, highest compression (~68% smaller)' },
+              { val: 'recommended' as const, label: 'Recommended', desc: 'Good quality, strong compression (~45% smaller)' },
+              { val: 'less' as const, label: 'Lossless Light', desc: 'High quality, stream cleanup (~22% smaller)' },
+              { val: 'target' as const, label: 'Target Size (< KB)', desc: 'Auto-tune quality & DPI under a KB limit' },
+            ].map((item) => {
+              const active = level === item.val;
+              return (
+                <label
+                  key={item.val}
+                  className={`p-3 rounded-xl cursor-pointer flex flex-col gap-1 ${
+                    active
+                      ? 'border-2 border-emerald-500 bg-emerald-50/40 dark:bg-emerald-950/30'
+                      : 'border border-slate-200 dark:border-gray-700 bg-slate-50 dark:bg-gray-800/60'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 font-bold text-emerald-600">
+                    <input
+                      type="radio"
+                      name="compressLevel"
+                      checked={active}
+                      onChange={() => onChange({ compressLevel: item.val })}
+                    />
+                    {item.label}
+                  </div>
+                  <span className="text-[11px] text-slate-500">{item.desc}</span>
+                </label>
+              );
+            })}
+          </div>
+
+          {level === 'target' && (
+            <div className="p-3 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900/60 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="font-semibold text-emerald-800 dark:text-emerald-300">
+                  Target Maximum PDF Size (KB)
+                </label>
+                <div className="flex items-center gap-1.5">
                   <input
-                    type="radio"
-                    name="compressLevel"
-                    checked={active}
-                    onChange={() => onChange({ compressLevel: item.val })}
+                    type="number"
+                    min={20}
+                    max={50000}
+                    step={10}
+                    value={targetKb}
+                    onChange={(e) => onChange({ compressTargetKb: Math.max(20, parseInt(e.target.value, 10) || 20) })}
+                    className="w-24 px-2.5 py-1.5 rounded-lg bg-white dark:bg-gray-900 border border-emerald-300 dark:border-emerald-800 font-mono font-bold text-right"
                   />
-                  {item.label}
+                  <span className="font-mono text-slate-500">KB</span>
                 </div>
-                <span className="text-[11px] text-slate-500">{item.desc}</span>
-              </label>
-            );
-          })}
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {[100, 200, 500, 1024].map((kb) => (
+                  <button
+                    key={kb}
+                    type="button"
+                    onClick={() => onChange({ compressTargetKb: kb })}
+                    className={`px-2.5 py-1 rounded-lg font-mono text-[11px] font-semibold border transition-colors ${
+                      targetKb === kb
+                        ? 'bg-emerald-600 text-white border-emerald-600'
+                        : 'bg-white dark:bg-gray-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-gray-700 hover:border-emerald-400'
+                    }`}
+                  >
+                    {kb >= 1024 ? `${kb / 1024} MB` : `${kb} KB`}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       );
     }
@@ -233,15 +275,17 @@ export function ToolOptionsPanel({ tool, options, onChange }: ToolOptionsPanelPr
     case 'compress-image': {
       const mode = options.imgCompressMode ?? 'balanced';
       const quality = options.imgQuality ?? 82;
+      const imgTargetKb = options.imgTargetKb ?? 200;
       return (
         <div className="space-y-4 text-xs">
           <div>
             <label className="block font-semibold mb-2 text-slate-700 dark:text-slate-300">Compression Preset</label>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
               {[
                 { val: 'balanced' as const, title: 'Recommended (Smart)', desc: '~82% quality, visually lossless, 75-88% smaller', q: 82, resize: '1920' },
                 { val: 'high' as const, title: 'High Quality', desc: '~92% quality, full dimensions, 45-60% smaller', q: 92, resize: 'original' },
                 { val: 'max' as const, title: 'Maximum Compression', desc: '~60% quality, max 1440px, 85-95% smaller', q: 60, resize: '1280' },
+                { val: 'target' as const, title: 'Target Size (< KB)', desc: 'Binary-search quality & size under your KB limit', q: quality, resize: options.imgResize ?? '1920' },
               ].map((item) => {
                 const active = mode === item.val;
                 return (
@@ -269,6 +313,44 @@ export function ToolOptionsPanel({ tool, options, onChange }: ToolOptionsPanelPr
               })}
             </div>
           </div>
+
+          {mode === 'target' && (
+            <div className="p-3 rounded-xl bg-sky-50/50 dark:bg-sky-950/20 border border-sky-200 dark:border-sky-900/60 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="font-semibold text-sky-800 dark:text-sky-300">
+                  Target Maximum Image Size (KB)
+                </label>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="number"
+                    min={10}
+                    max={25000}
+                    step={10}
+                    value={imgTargetKb}
+                    onChange={(e) => onChange({ imgTargetKb: Math.max(10, parseInt(e.target.value, 10) || 10) })}
+                    className="w-24 px-2.5 py-1.5 rounded-lg bg-white dark:bg-gray-900 border border-sky-300 dark:border-sky-800 font-mono font-bold text-right"
+                  />
+                  <span className="font-mono text-slate-500">KB</span>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {[100, 200, 500, 1024].map((kb) => (
+                  <button
+                    key={kb}
+                    type="button"
+                    onClick={() => onChange({ imgTargetKb: kb })}
+                    className={`px-2.5 py-1 rounded-lg font-mono text-[11px] font-semibold border transition-colors ${
+                      imgTargetKb === kb
+                        ? 'bg-sky-600 text-white border-sky-600'
+                        : 'bg-white dark:bg-gray-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-gray-700 hover:border-sky-400'
+                    }`}
+                  >
+                    {kb >= 1024 ? `${kb / 1024} MB` : `${kb} KB`}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
             <div>
@@ -300,28 +382,30 @@ export function ToolOptionsPanel({ tool, options, onChange }: ToolOptionsPanelPr
             </div>
           </div>
 
-          <div className="p-3 rounded-xl bg-slate-50 dark:bg-gray-800/70 border border-slate-200 dark:border-gray-700/80 space-y-2">
-            <div className="flex items-center justify-between">
-              <label className="font-semibold text-slate-700 dark:text-slate-300">Fine-Tune Quality Level</label>
-              <span className="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-sky-100 dark:bg-sky-900/60 text-sky-700 dark:text-sky-300">
-                {quality}%
-              </span>
+          {mode !== 'target' && (
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-gray-800/70 border border-slate-200 dark:border-gray-700/80 space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="font-semibold text-slate-700 dark:text-slate-300">Fine-Tune Quality Level</label>
+                <span className="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-sky-100 dark:bg-sky-900/60 text-sky-700 dark:text-sky-300">
+                  {quality}%
+                </span>
+              </div>
+              <input
+                type="range"
+                min="10"
+                max="100"
+                value={quality}
+                onChange={(e) => onChange({ imgQuality: parseInt(e.target.value, 10) })}
+                className="w-full accent-sky-600 cursor-pointer"
+              />
+              <div className="flex justify-between text-[10px] text-slate-400">
+                <span>10% (Smallest file)</span>
+                <span>50%</span>
+                <span>82% (Sweet spot)</span>
+                <span>100% (Maximum visual fidelity)</span>
+              </div>
             </div>
-            <input
-              type="range"
-              min="10"
-              max="100"
-              value={quality}
-              onChange={(e) => onChange({ imgQuality: parseInt(e.target.value, 10) })}
-              className="w-full accent-sky-600 cursor-pointer"
-            />
-            <div className="flex justify-between text-[10px] text-slate-400">
-              <span>10% (Smallest file)</span>
-              <span>50%</span>
-              <span>82% (Sweet spot)</span>
-              <span>100% (Maximum visual fidelity)</span>
-            </div>
-          </div>
+          )}
         </div>
       );
     }

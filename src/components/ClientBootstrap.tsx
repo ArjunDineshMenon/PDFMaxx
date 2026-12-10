@@ -3,13 +3,20 @@
 import { useEffect } from 'react';
 import { withBasePath } from '@/lib/libraries';
 import { isNativeMobile } from '@/lib/native-bridge';
+import { installNetworkMonitor } from '@/lib/network-monitor';
+import { listVaultEntries } from '@/lib/vault';
 import { useAppStore } from '@/store/useAppStore';
 
 export function ClientBootstrap() {
   const theme = useAppStore((s) => s.theme);
   const setTheme = useAppStore((s) => s.setTheme);
+  const setVaultEntries = useAppStore((s) => s.setVaultEntries);
 
-  // Restore saved theme on initial mount
+  useEffect(() => {
+    installNetworkMonitor();
+    listVaultEntries().then(setVaultEntries).catch(() => {});
+  }, [setVaultEntries]);
+
   useEffect(() => {
     try {
       const saved = localStorage.getItem('omnipdf_theme');
@@ -21,7 +28,6 @@ export function ClientBootstrap() {
     }
   }, [setTheme]);
 
-  // Sync html.dark class & persist theme
   useEffect(() => {
     const root = document.documentElement;
     if (theme === 'dark') {
@@ -38,7 +44,6 @@ export function ClientBootstrap() {
     }
   }, [theme]);
 
-  // Register PWA Service Worker on web (skip inside native Capacitor WebView)
   useEffect(() => {
     if (isNativeMobile()) return;
     if (typeof window !== 'undefined' && 'serviceWorker' in navigator && window.location.protocol.startsWith('http')) {

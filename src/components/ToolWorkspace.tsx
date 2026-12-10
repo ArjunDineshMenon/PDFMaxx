@@ -8,6 +8,8 @@ import { formatBytes, inspectUploadedFile } from '@/lib/pdf-engine';
 import { executeToolWorkflow, type ToolRunOptions } from '@/lib/processor';
 import { generateSampleFilesForTool } from '@/lib/sample-loader';
 import { getToolById, TOOLS } from '@/lib/tools-config';
+import { saveToVault } from '@/lib/vault';
+import { extractSupportedFilesFromZip } from '@/lib/zip-extractor';
 import { useAppStore } from '@/store/useAppStore';
 import { ToolOptionsPanel } from './ToolOptionsPanel';
 
@@ -38,6 +40,8 @@ export function ToolWorkspace({ toolId }: ToolWorkspaceProps) {
   const showToast = useAppStore((s) => s.showToast);
   const openViewer = useAppStore((s) => s.openViewer);
   const openEditor = useAppStore((s) => s.openEditor);
+  const incrementFilesProcessedLocally = useAppStore((s) => s.incrementFilesProcessedLocally);
+  const setVaultEntries = useAppStore((s) => s.setVaultEntries);
 
   const [options, setOptions] = useState<ToolRunOptions>({});
   const [isProcessing, setIsProcessing] = useState(false);
@@ -50,11 +54,32 @@ export function ToolWorkspace({ toolId }: ToolWorkspaceProps) {
   }, []);
 
   const handleUploadedFileList = async (fileList: FileList | File[]) => {
-    const arr = Array.from(fileList);
-    if (arr.length === 0) return;
+    const rawFiles = Array.from(fileList);
+    if (rawFiles.length === 0) return;
+
+    const expandedFiles: File[] = [];
+    for (const f of rawFiles) {
+      if (f.name.toLowerCase().endsWith('.zip') && tool.id !== 'universal-file-viewer') {
+        try {
+          const inner = await extractSupportedFilesFromZip(f, tool.accept);
+          if (inner.length > 0) {
+            expandedFiles.push(...inner);
+            showToast(`Extracted ${inner.length} file${inner.length > 1 ? 's' : ''} from ${f.name}`, tool.color);
+          } else {
+            showToast(`No matching files found inside ${f.name}`, '#F59E0B');
+          }
+        } catch {
+          showToast(`Could not read ZIP archive ${f.name}`, '#E11D48');
+        }
+      } else {
+        expandedFiles.push(f);
+      }
+    }
+
+    if (expandedFiles.length === 0) return;
 
     const inspected = await Promise.all(
-      arr.map((f) =>
+      expandedFiles.map((f) =>
         inspectUploadedFile(f, {
           onToast: showToast,
           onDetectedFormFields: (fields) => setFormFields(fields.map((fld) => ({ ...fld, isExisting: true })) as typeof formFields),
@@ -130,6 +155,21 @@ export function ToolWorkspace({ toolId }: ToolWorkspaceProps) {
         (msg) => setProgressLabel(msg)
       );
       setLastOutput(result);
+      incrementFilesProcessedLocally(activeFiles.length);
+      saveToVault({
+        toolId: tool.id,
+        toolTitle: tool.title,
+        filename: result.filename,
+        mime: result.mime,
+        ext: result.ext,
+        size: result.bytes.length,
+        summary: result.summary,
+        bytes: result.bytes,
+      })
+        .then((entries) => {
+          if (entries.length > 0) setVaultEntries(entries);
+        })
+        .catch(() => {});
       await triggerLightHaptic();
       showToast(
         result.isBatch
@@ -331,7 +371,7 @@ export function ToolWorkspace({ toolId }: ToolWorkspaceProps) {
               <input
                 ref={fileInputRef}
                 type="file"
-                accept={tool.accept}
+                accept={tool.id === 'universal-file-viewer' || tool.accept === '*/*' ? tool.accept : `${tool.accept},.zip`}
                 multiple={tool.multiple}
                 onChange={(e) => {
                   if (e.target.files?.length) handleUploadedFileList(e.target.files);
@@ -353,7 +393,7 @@ export function ToolWorkspace({ toolId }: ToolWorkspaceProps) {
                     Click to choose files <span className="font-normal text-slate-500 dark:text-slate-400">or drag &amp; drop here</span>
                   </p>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    Processed 100% locally in your browser — your files never leave your device
+                    Processed 100% locally in your browser — drop files or a .zip archive
                   </p>
                 </div>
               </div>
