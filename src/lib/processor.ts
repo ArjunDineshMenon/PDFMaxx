@@ -11,9 +11,14 @@ import {
 import {
   buildMinimalValidPdfBytes,
   buildRealDocxBytes,
+  computeBookmarkSections,
+  computePacketSectionsFromBlanks,
+  detectBlankPdfPageIndices,
   extractFullPdfWithPdfJs,
+  extractPdfBookmarks,
   formatBytes,
   renderPdfPageToJpeg,
+  type PdfBookmarkSection,
 } from './pdf-engine';
 import type { ToolDefinition } from './tools-config';
 import type { FormFieldItem, OutputResult, UploadedFileItem } from '@/store/useAppStore';
@@ -22,8 +27,9 @@ export interface ToolRunOptions {
   // Merge
   mergeTitle?: string;
   // Split
-  splitMode?: 'range' | 'zip_all' | 'first' | 'odd' | 'even';
+  splitMode?: 'range' | 'zip_all' | 'first' | 'odd' | 'even' | 'bookmarks' | 'blank_pages';
   splitRange?: string;
+  splitKeepBlankPages?: boolean;
   // Compress PDF
   compressLevel?: 'extreme' | 'recommended' | 'less' | 'target';
   compressTargetKb?: number;
@@ -80,10 +86,14 @@ export interface ToolRunOptions {
   // PDF/A
   pdfaLevel?: string;
   pdfaProfile?: string;
-  // Page numbers
-  pageNumPos?: 'bottom-center' | 'bottom-right' | 'top-right';
-  pageNumFormat?: 'page_of' | 'simple' | 'dash';
+  // Page numbers & Bates stamping
+  pageNumPos?: 'bottom-center' | 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left' | 'top-center';
+  pageNumFormat?: 'page_of' | 'simple' | 'dash' | 'bates' | 'template';
   pageNumStart?: number;
+  batesPrefix?: string;
+  batesDigits?: number;
+  pageNumTemplate?: string;
+  pageNumBatchOffset?: number;
   // OCR
   ocrLang?: string;
   ocrLayer?: 'searchable' | 'text';
@@ -425,6 +435,45 @@ export async function compressImageToTargetSize(
     targetKb,
     hitTarget: chosen.compressedSize <= targetBytes,
   };
+}
+
+export function formatPageStampText(params: {
+  format: NonNullable<ToolRunOptions['pageNumFormat']> | string;
+  pageNumber: number;
+  totalPages: number;
+  batesPrefix?: string;
+  batesDigits?: number;
+  template?: string;
+  filename?: string;
+  dateStr?: string;
+}): string {
+  const {
+    format,
+    pageNumber,
+    totalPages,
+    batesPrefix = 'DOC-',
+    batesDigits = 4,
+    template = '{filename} | {date} | Page {page} of {total}',
+    filename = 'document.pdf',
+    dateStr = new Date().toISOString().slice(0, 10),
+  } = params;
+
+  const digits = Math.max(1, Math.min(10, batesDigits || 4));
+  const batesCode = `${batesPrefix}${String(pageNumber).padStart(digits, '0')}`;
+
+  if (format === 'simple') return `${pageNumber}`;
+  if (format === 'dash') return `- ${pageNumber} -`;
+  if (format === 'bates') return batesCode;
+  if (format === 'template') {
+    const cleanFile = filename.replace(/\.[^.]+$/, '');
+    return template
+      .replace(/\{filename\}/gi, cleanFile)
+      .replace(/\{date\}/gi, dateStr)
+      .replace(/\{page\}/gi, String(pageNumber))
+      .replace(/\{total\}/gi, String(totalPages))
+      .replace(/\{bates\}/gi, batesCode);
+  }
+  return `Page ${pageNumber} of ${totalPages}`;
 }
 
 export async function processToolOnFiles(
@@ -1223,6 +1272,60 @@ ${pagesHtml.join('\n')}
         outFilename = `${baseName}_split_${total}_pages.zip`;
         outBytes = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
         resultSummary = `Separated all ${total} pages into ${total} independent PDF files inside ${outFilename}.`;
+      } else if (mode === 'bookmarks' || mode === 'blank_pages') {
+        let sections: PdfBookmarkSection[] = [];
+        if (mode === 'bookmarks') {
+          setProgress?.('Reading PDF bookmark outline...');
+          const bookmarks = await extractPdfBookmarks(primaryFile.bytes);
+          sections = computeBookmarkSections(bookmarks, total);
+          if (sections.length === 0) {
+            throw new Error('No top-level bookmarks/outlines were found in this PDF. Try Blank Separator Pages or Page Range mode instead.');
+          }
+        } else {
+          setProgress?.('Scanning pages for blank separators...');
+          let pageDataSrc = primaryFile;
+          if (!pageDataSrc.pagesData || pageDataSrc.pagesData.length === 0) {
+            const inspected = await extractFullPdfWithPdfJs(primaryFile.bytes, primaryFile.name);
+            if (inspected) {
+              pageDataSrc = { ...primaryFile, pagesData: inspected.pagesData, pageCount: inspected.pageCount || total };
+            }
+          }
+          const blanks = detectBlankPdfPageIndices(pageDataSrc);
+          if (blanks.length === 0) {
+            throw new Error('No blank separator pages were detected in this document.');
+          }
+          sections = computePacketSectionsFromBlanks(blanks, total);
+          if (sections.length === 0) {
+            throw new Error('All pages in this PDF appear empty; cannot split into non-blank sections.');
+          }
+        }
+
+        const JSZip = await getJSZip();
+        const zip = new JSZip();
+        outSubFiles = [];
+        const sectionSummaryLines: string[] = [];
+
+        for (let sIdx = 0; sIdx < sections.length; sIdx++) {
+          const sec = sections[sIdx];
+          setProgress?.(`Creating section ${sIdx + 1}/${sections.length}: ${sec.title}...`);
+          const secDoc = await PDFDocument.create();
+          const indices = Array.from({ length: sec.endPage - sec.startPage + 1 }, (_, k) => sec.startPage - 1 + k);
+          const copied = await secDoc.copyPages(srcDoc, indices);
+          copied.forEach((p) => secDoc.addPage(p));
+          const secBytes = await secDoc.save();
+          const safeTitle = sec.title.replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40) || `section_${sIdx + 1}`;
+          const subName = `${baseName}_${String(sIdx + 1).padStart(2, '0')}_${safeTitle}.pdf`;
+          zip.file(subName, secBytes);
+          outSubFiles.push({ filename: subName, bytes: secBytes });
+          sectionSummaryLines.push(`• ${subName} (Pages ${sec.startPage}–${sec.endPage})`);
+        }
+
+        outExt = 'zip';
+        outMime = 'application/zip';
+        outFilename = `${baseName}_${mode === 'bookmarks' ? 'chapters' : 'packets'}.zip`;
+        outBytes = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+        resultSummary = `Split ${primaryFile.name} into ${sections.length} ${mode === 'bookmarks' ? 'bookmark chapter(s)' : 'packet(s)'} inside ${outFilename}.`;
+        richTextPreview = [`Sections Created (${sections.length}):`, ...sectionSummaryLines].join('\n');
       } else {
         let selectedIndices: number[] = [];
         if (mode === 'first') selectedIndices = [0];
@@ -1757,14 +1860,29 @@ ${pagesHtml.join('\n')}
 
         if (tool.id === 'page-numbers') {
           const startNum = opts.pageNumStart ?? 1;
+          const batchOffset = opts.pageNumBatchOffset ?? 0;
           const fmt = opts.pageNumFormat || 'page_of';
           const pos = opts.pageNumPos || 'bottom-center';
-          const cur = startNum + i;
+          const cur = startNum + batchOffset + i;
           const tot = activeMeta.length + startNum - 1;
-          const label = fmt === 'simple' ? `${cur}` : fmt === 'dash' ? `- ${cur} -` : `Page ${cur} of ${tot}`;
-          const x = pos.includes('right') ? width - 110 : width / 2 - 35;
-          const y = pos.includes('top') ? height - 28 : 22;
-          page.drawText(label, { x, y, size: 10, font: fontBold, color: rgb(0.2, 0.24, 0.32) });
+          const label = formatPageStampText({
+            format: fmt,
+            pageNumber: cur,
+            totalPages: tot,
+            batesPrefix: opts.batesPrefix,
+            batesDigits: opts.batesDigits,
+            template: opts.pageNumTemplate,
+            filename: primaryFile.name,
+          });
+          const fontSize = fmt === 'template' ? 8.5 : 10;
+          const textWidth = fontBold.widthOfTextAtSize(label, fontSize);
+          const x = pos.includes('left')
+            ? 28
+            : pos.includes('right')
+              ? Math.max(28, width - textWidth - 28)
+              : Math.max(24, (width - textWidth) / 2);
+          const y = pos.includes('top') ? height - 26 : 22;
+          page.drawText(label, { x, y, size: fontSize, font: fontBold, color: rgb(0.2, 0.24, 0.32) });
         }
 
         if (tool.id === 'redact-pdf') {
@@ -1957,13 +2075,22 @@ export async function executeToolWorkflow(
     const usedFilenames = new Set<string>();
     const manifestRows: Array<{ index: number; inputName: string; outputName: string; outSize: number; status: string }> = [];
     let totalOutBytes = 0;
+    let runningBatesOffset = 0;
 
     for (let i = 0; i < totalFiles; i++) {
       const fileItem = files[i];
       setProgress?.(`Processing File ${i + 1} of ${totalFiles}: ${fileItem.name}...`);
-      const res = await processToolOnFiles(tool, [fileItem], ctx, (subMsg) => {
+      const fileCtx: ProcessContext =
+        tool.id === 'page-numbers' && (ctx.options.pageNumFormat === 'bates' || ctx.options.pageNumFormat === 'template')
+          ? { ...ctx, options: { ...ctx.options, pageNumBatchOffset: runningBatesOffset } }
+          : ctx;
+      const res = await processToolOnFiles(tool, [fileItem], fileCtx, (subMsg) => {
         setProgress?.(`[${i + 1}/${totalFiles}] ${subMsg}`);
       });
+      if (tool.id === 'page-numbers') {
+        const activePages = fileItem.pagesMeta?.filter((p) => !p.deleted).length || fileItem.pageCount || 1;
+        runningBatesOffset += activePages;
+      }
 
       if (res.subFiles?.length) {
         for (const sf of res.subFiles) {

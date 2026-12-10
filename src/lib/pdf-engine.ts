@@ -871,3 +871,152 @@ export async function inspectUploadedFile(
     imageUrl,
   };
 }
+
+export interface PdfBookmarkSection {
+  title: string;
+  startPage: number; // 1-based inclusive
+  endPage: number;   // 1-based inclusive
+}
+
+/**
+ * Resolves top-level PDF outline bookmarks into 1-based page numbers.
+ */
+export async function extractPdfBookmarks(bytes: Uint8Array): Promise<Array<{ title: string; pageNumber: number }>> {
+  let loadingTask: ReturnType<Awaited<ReturnType<typeof getPdfJs>>['getDocument']> | null = null;
+  try {
+    const pdfjsLib = await getPdfJs();
+    loadingTask = pdfjsLib.getDocument(getPdfDocumentInit(bytes));
+    const pdf = await loadingTask.promise;
+    const outline = await pdf.getOutline();
+    if (!outline || outline.length === 0) {
+      return [];
+    }
+
+    const rawEntries: Array<{ title: string; pageNumber: number }> = [];
+    for (const item of outline) {
+      try {
+        let dest = item.dest;
+        if (typeof dest === 'string') {
+          dest = await pdf.getDestination(dest);
+        }
+        if (Array.isArray(dest) && dest[0]) {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const pageIdx = await pdf.getPageIndex(dest[0] as any);
+          rawEntries.push({
+            title: (item.title || `Section ${rawEntries.length + 1}`).trim(),
+            pageNumber: pageIdx + 1,
+          });
+        }
+      } catch {
+        // Skip unresolvable outline destination
+      }
+    }
+
+    rawEntries.sort((a, b) => a.pageNumber - b.pageNumber);
+    const seenPages = new Set<number>();
+    return rawEntries.filter((entry) => {
+      if (seenPages.has(entry.pageNumber)) return false;
+      seenPages.add(entry.pageNumber);
+      return true;
+    });
+  } catch {
+    return [];
+  } finally {
+    await loadingTask?.destroy().catch(() => {});
+  }
+}
+
+/**
+ * Converts sorted bookmark start pages into contiguous inclusive page ranges across totalPages.
+ */
+export function computeBookmarkSections(
+  bookmarks: Array<{ title: string; pageNumber: number }>,
+  totalPages: number
+): PdfBookmarkSection[] {
+  if (totalPages <= 0 || bookmarks.length === 0) return [];
+  const valid = bookmarks
+    .filter((b) => b.pageNumber >= 1 && b.pageNumber <= totalPages)
+    .sort((a, b) => a.pageNumber - b.pageNumber);
+  if (valid.length === 0) return [];
+
+  const sections: PdfBookmarkSection[] = [];
+  if (valid[0].pageNumber > 1) {
+    sections.push({
+      title: 'Front Matter',
+      startPage: 1,
+      endPage: valid[0].pageNumber - 1,
+    });
+  }
+  for (let i = 0; i < valid.length; i++) {
+    const startPage = valid[i].pageNumber;
+    const endPage = i + 1 < valid.length ? valid[i + 1].pageNumber - 1 : totalPages;
+    if (startPage <= endPage) {
+      sections.push({
+        title: valid[i].title || `Section ${sections.length + 1}`,
+        startPage,
+        endPage,
+      });
+    }
+  }
+  return sections;
+}
+
+/**
+ * Detects 0-based page indices with no extracted text and no embedded images.
+ * Avoids flagging all pages in un-OCRed scanned PDFs where every page lacks text.
+ */
+export function detectBlankPdfPageIndices(fileItem: Pick<UploadedFileItem, 'pageCount' | 'pagesData'>): number[] {
+  const total = fileItem.pageCount || fileItem.pagesData?.length || 0;
+  if (!fileItem.pagesData || fileItem.pagesData.length === 0 || total === 0) return [];
+
+  const blankIndices: number[] = [];
+  for (let i = 0; i < total; i++) {
+    const pData = fileItem.pagesData[i];
+    const hasText = Boolean(pData?.plainText && pData.plainText.trim().length > 0);
+    const hasImages = Boolean(pData?.embeddedImages && pData.embeddedImages.length > 0);
+    if (!hasText && !hasImages) {
+      blankIndices.push(i);
+    }
+  }
+
+  // If every single page has no text/image metadata (e.g., raster scan without OCR), don't drop everything
+  if (blankIndices.length >= total) return [];
+  return blankIndices;
+}
+
+/**
+ * Groups non-blank 1-based pages into contiguous packet ranges split at blank separator indices (0-based).
+ */
+export function computePacketSectionsFromBlanks(
+  blankIndicesZeroBased: number[],
+  totalPages: number
+): PdfBookmarkSection[] {
+  if (totalPages <= 0) return [];
+  const blankSet = new Set(blankIndicesZeroBased.filter((idx) => idx >= 0 && idx < totalPages));
+  const sections: PdfBookmarkSection[] = [];
+  let startPage: number | null = null;
+
+  for (let i = 0; i < totalPages; i++) {
+    if (blankSet.has(i)) {
+      if (startPage !== null) {
+        sections.push({
+          title: `Packet ${sections.length + 1}`,
+          startPage,
+          endPage: i, // previous 1-based page = (i + 1) - 1 = i
+        });
+        startPage = null;
+      }
+    } else if (startPage === null) {
+      startPage = i + 1;
+    }
+  }
+
+  if (startPage !== null) {
+    sections.push({
+      title: `Packet ${sections.length + 1}`,
+      startPage,
+      endPage: totalPages,
+    });
+  }
+  return sections;
+}

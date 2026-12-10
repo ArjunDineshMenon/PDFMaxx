@@ -1,6 +1,7 @@
 'use client';
 
 import { create } from 'zustand';
+import { clearSavedRecipes } from '@/lib/recipes';
 import { clearVault, type VaultEntryMeta } from '@/lib/vault';
 
 export interface PageMeta {
@@ -376,6 +377,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
 
   wipeAllLocalData: async () => {
     await clearVault();
+    clearSavedRecipes();
     const prev = get().lastOutput;
     if (prev?.blobUrl) {
       try {

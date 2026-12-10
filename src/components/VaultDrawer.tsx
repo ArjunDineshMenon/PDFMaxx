@@ -35,10 +35,18 @@ export function VaultDrawer() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [confirmWipe, setConfirmWipe] = useState(false);
 
+  const closeDrawer = () => {
+    setConfirmWipe(false);
+    setVaultOpen(false);
+  };
+
   useEffect(() => {
     if (!vaultOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setVaultOpen(false);
+      if (e.key === 'Escape') {
+        setConfirmWipe(false);
+        setVaultOpen(false);
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -125,16 +133,14 @@ export function VaultDrawer() {
 
   const handleWipeAll = async () => {
     await wipeAllLocalData();
-    setConfirmWipe(false);
-    setVaultOpen(false);
-    showToast('All local IndexedDB Vault history & session files wiped!', '#10B981');
+    closeDrawer();
   };
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
       <div
         className="fixed inset-0 bg-slate-950/50 backdrop-blur-xs"
-        onClick={() => setVaultOpen(false)}
+        onClick={closeDrawer}
         aria-hidden="true"
       />
       <aside
@@ -156,7 +162,7 @@ export function VaultDrawer() {
           </div>
           <button
             type="button"
-            onClick={() => setVaultOpen(false)}
+            onClick={closeDrawer}
             className="w-8 h-8 rounded-xl flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-gray-800 transition-colors"
             aria-label="Close Vault"
           >

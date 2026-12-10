@@ -165,34 +165,48 @@ export function ToolOptionsPanel({ tool, options, onChange }: ToolOptionsPanelPr
         </div>
       );
 
-    case 'split-pdf':
+    case 'split-pdf': {
+      const splitMode = options.splitMode ?? 'range';
       return (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-          <div>
-            <label className="block font-semibold mb-1">Split Mode</label>
-            <select
-              value={options.splitMode ?? 'range'}
-              onChange={(e) => onChange({ splitMode: e.target.value as ToolRunOptions['splitMode'] })}
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-gray-800 border border-slate-200 dark:border-gray-700"
-            >
-              <option value="range">Extract Custom Page Range (into 1 PDF)</option>
-              <option value="zip_all">Split Every Page into Separate PDF Files (.ZIP)</option>
-              <option value="first">Extract First Page Only</option>
-              <option value="odd">Extract Odd Pages (1, 3, 5...)</option>
-              <option value="even">Extract Even Pages (2, 4, 6...)</option>
-            </select>
+        <div className="space-y-2.5 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block font-semibold mb-1">Split Mode</label>
+              <select
+                value={splitMode}
+                onChange={(e) => onChange({ splitMode: e.target.value as ToolRunOptions['splitMode'] })}
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-gray-800 border border-slate-200 dark:border-gray-700"
+              >
+                <option value="range">Extract Custom Page Range (into 1 PDF)</option>
+                <option value="zip_all">Split Every Page into Separate PDF Files (.ZIP)</option>
+                <option value="bookmarks">Split by Top-Level PDF Bookmarks / Chapters (.ZIP)</option>
+                <option value="blank_pages">Split at Blank Separator Pages (.ZIP)</option>
+                <option value="first">Extract First Page Only</option>
+                <option value="odd">Extract Odd Pages (1, 3, 5...)</option>
+                <option value="even">Extract Even Pages (2, 4, 6...)</option>
+              </select>
+            </div>
+            <div>
+              <label className="block font-semibold mb-1">Page Range / Numbers (e.g. 1-2 or 1,3)</label>
+              <input
+                type="text"
+                disabled={splitMode !== 'range'}
+                value={options.splitRange ?? '1-2'}
+                onChange={(e) => onChange({ splitRange: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-gray-800 border border-slate-200 dark:border-gray-700 font-mono disabled:opacity-50"
+              />
+            </div>
           </div>
-          <div>
-            <label className="block font-semibold mb-1">Page Range / Numbers (e.g. 1-2 or 1,3)</label>
-            <input
-              type="text"
-              value={options.splitRange ?? '1-2'}
-              onChange={(e) => onChange({ splitRange: e.target.value })}
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-gray-800 border border-slate-200 dark:border-gray-700 font-mono"
-            />
-          </div>
+          {(splitMode === 'bookmarks' || splitMode === 'blank_pages') && (
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-gray-800/60 border border-slate-200 dark:border-gray-700 rounded-xl px-3 py-2">
+              {splitMode === 'bookmarks'
+                ? 'Reads top-level PDF outline bookmarks and creates one named PDF per chapter packaged in a ZIP.'
+                : 'Detects empty separator pages automatically, removes them, and groups the surrounding pages into packet PDFs in a ZIP.'}
+            </p>
+          )}
         </div>
       );
+    }
 
     case 'compress-pdf': {
       const level = options.compressLevel ?? 'recommended';
@@ -992,45 +1006,115 @@ export function ToolOptionsPanel({ tool, options, onChange }: ToolOptionsPanelPr
         </div>
       );
 
-    case 'page-numbers':
+    case 'page-numbers': {
+      const fmt = options.pageNumFormat ?? 'page_of';
+      const prefix = options.batesPrefix ?? 'DOC-';
+      const digits = options.batesDigits ?? 4;
+      const startNum = options.pageNumStart ?? 1;
+      const tmpl = options.pageNumTemplate ?? '{filename} | {date} | Page {page} of {total}';
+      const previewBates = `${prefix}${String(startNum).padStart(Math.max(1, Math.min(10, digits)), '0')}`;
       return (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-          <div>
-            <label className="block font-semibold mb-1">Page Position</label>
-            <select
-              value={options.pageNumPos ?? 'bottom-center'}
-              onChange={(e) => onChange({ pageNumPos: e.target.value as ToolRunOptions['pageNumPos'] })}
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-gray-800 border border-slate-200 dark:border-gray-700"
-            >
-              <option value="bottom-center">Bottom Center</option>
-              <option value="bottom-right">Bottom Right</option>
-              <option value="top-right">Top Right</option>
-            </select>
+        <div className="space-y-3 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div>
+              <label className="block font-semibold mb-1">Position</label>
+              <select
+                value={options.pageNumPos ?? 'bottom-center'}
+                onChange={(e) => onChange({ pageNumPos: e.target.value as ToolRunOptions['pageNumPos'] })}
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-gray-800 border border-slate-200 dark:border-gray-700"
+              >
+                <option value="bottom-center">Bottom Center</option>
+                <option value="bottom-right">Bottom Right</option>
+                <option value="bottom-left">Bottom Left</option>
+                <option value="top-right">Top Right</option>
+                <option value="top-center">Top Center</option>
+                <option value="top-left">Top Left</option>
+              </select>
+            </div>
+            <div>
+              <label className="block font-semibold mb-1">Stamp Format</label>
+              <select
+                value={fmt}
+                onChange={(e) => onChange({ pageNumFormat: e.target.value as ToolRunOptions['pageNumFormat'] })}
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-gray-800 border border-slate-200 dark:border-gray-700"
+              >
+                <option value="page_of">Page &#123;n&#125; of &#123;total&#125;</option>
+                <option value="bates">Bates Numbering (e.g. DOC-0001)</option>
+                <option value="template">Header / Footer Template (&#123;filename&#125;, &#123;date&#125;...)</option>
+                <option value="simple">&#123;n&#125;</option>
+                <option value="dash">— &#123;n&#125; —</option>
+              </select>
+            </div>
+            <div>
+              <label className="block font-semibold mb-1">First Number</label>
+              <input
+                type="number"
+                min={1}
+                value={startNum}
+                onChange={(e) => onChange({ pageNumStart: Math.max(1, parseInt(e.target.value, 10) || 1) })}
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-gray-800 border border-slate-200 dark:border-gray-700"
+              />
+            </div>
           </div>
-          <div>
-            <label className="block font-semibold mb-1">Format Style</label>
-            <select
-              value={options.pageNumFormat ?? 'page_of'}
-              onChange={(e) => onChange({ pageNumFormat: e.target.value as ToolRunOptions['pageNumFormat'] })}
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-gray-800 border border-slate-200 dark:border-gray-700"
-            >
-              <option value="page_of">Page &#123;n&#125; of &#123;total&#125;</option>
-              <option value="simple">&#123;n&#125;</option>
-              <option value="dash">— &#123;n&#125; —</option>
-            </select>
-          </div>
-          <div>
-            <label className="block font-semibold mb-1">First Number</label>
-            <input
-              type="number"
-              min={1}
-              value={options.pageNumStart ?? 1}
-              onChange={(e) => onChange({ pageNumStart: parseInt(e.target.value, 10) || 1 })}
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-gray-800 border border-slate-200 dark:border-gray-700"
-            />
-          </div>
+
+          {(fmt === 'bates' || fmt === 'template') && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-gray-800/70 border border-slate-200 dark:border-gray-700">
+              <div>
+                <label className="block font-semibold mb-1">Bates Prefix</label>
+                <input
+                  type="text"
+                  value={prefix}
+                  onChange={(e) => onChange({ batesPrefix: e.target.value })}
+                  placeholder="DOC-"
+                  className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-gray-900 border border-slate-200 dark:border-gray-700 font-mono"
+                />
+              </div>
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="font-semibold">Zero-Pad Digits</label>
+                  <span className="font-mono text-[11px] font-bold text-indigo-600 dark:text-indigo-400">
+                    Next: {previewBates}
+                  </span>
+                </div>
+                <input
+                  type="number"
+                  min={2}
+                  max={8}
+                  value={digits}
+                  onChange={(e) => onChange({ batesDigits: Math.max(2, Math.min(8, parseInt(e.target.value, 10) || 4)) })}
+                  className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-gray-900 border border-slate-200 dark:border-gray-700 font-mono"
+                />
+              </div>
+            </div>
+          )}
+
+          {fmt === 'template' && (
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-gray-800/70 border border-slate-200 dark:border-gray-700 space-y-2">
+              <label className="block font-semibold">Custom Header / Footer Template</label>
+              <input
+                type="text"
+                value={tmpl}
+                onChange={(e) => onChange({ pageNumTemplate: e.target.value })}
+                className="w-full px-3 py-2 rounded-lg bg-white dark:bg-gray-900 border border-slate-200 dark:border-gray-700 font-mono"
+              />
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] text-slate-500">Insert token:</span>
+                {['{filename}', '{date}', '{page}', '{total}', '{bates}'].map((tok) => (
+                  <button
+                    key={tok}
+                    type="button"
+                    onClick={() => onChange({ pageNumTemplate: `${tmpl ? `${tmpl} ` : ''}${tok}` })}
+                    className="px-2 py-0.5 rounded-md bg-white dark:bg-gray-900 border border-slate-200 dark:border-gray-700 font-mono text-[11px] hover:border-indigo-400"
+                  >
+                    {tok}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       );
+    }
 
     case 'scan-to-pdf':
       return (

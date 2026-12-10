@@ -136,6 +136,19 @@ export function Header() {
           <div className="flex items-center gap-2">
             <PrivacyBadge />
 
+            <Link
+              href="/recipes"
+              aria-label="Open Workflow Recipes"
+              className={`inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold border transition-colors ${
+                pathname.startsWith('/recipes')
+                  ? 'bg-indigo-600 text-white border-indigo-600'
+                  : 'bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/50 dark:hover:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 border-indigo-200/80 dark:border-indigo-800'
+              }`}
+            >
+              <span>⚡</span>
+              <span className="hidden sm:inline">Recipes</span>
+            </Link>
+
             <button
               type="button"
               onClick={() => setVaultOpen(true)}
@@ -181,7 +194,7 @@ export function Header() {
                   <path strokeLinecap="round" strokeLinejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
                 </svg>
               )}
-              <span>{theme === 'dark' ? 'White Mode' : 'Dark Mode'}</span>
+              <span className="hidden md:inline">{theme === 'dark' ? 'White Mode' : 'Dark Mode'}</span>
             </button>
           </div>
         </div>

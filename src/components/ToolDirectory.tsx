@@ -149,6 +149,13 @@ export function ToolDirectory() {
               </button>
             );
           })}
+          <Link
+            href="/recipes"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm hover:opacity-95 transition-opacity"
+          >
+            <span>⚡</span>
+            <span>Workflow Recipes Builder</span>
+          </Link>
         </div>
       </div>
 

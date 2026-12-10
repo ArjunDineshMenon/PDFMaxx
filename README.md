@@ -3,7 +3,7 @@
 </p>
 
 <h1 align="center">PDFMaxx</h1>
-<p align="center"><strong>All-in-One 32-Tool PDF Converter, Editor, Image Suite &amp; AI for Windows</strong></p>
+<p align="center"><strong>All-in-One 33-Tool PDF Converter, Editor, Workflow Recipes &amp; AI Suite</strong></p>
 
 <p align="center">
   <a href="https://github.com/ArjunDineshMenon/PDFMaxx/releases/latest/download/PDFMaxx.exe">
@@ -39,21 +39,28 @@
 3. If Windows SmartScreen appears on first run, click **"More info"** → **"Run anyway"**
 4. The app opens in your browser (Google Chrome, Microsoft Edge, or Brave) in standalone desktop app mode
 
-> **Requirements:** Windows 10/11 with Google Chrome, Microsoft Edge, or Brave Browser installed. Internet connection needed on first use (libraries load from CDN).
+> **Requirements:** Windows 10/11 with Google Chrome, Microsoft Edge, or Brave Browser installed. Runs **100% offline** with zero external CDN requests — all libraries & Web Workers are bundled inside the Next.js static export.
 
 ---
 
-## ✨ Features — 32 Built-In Tools
+## ✨ Features — 33 Built-In Tools + Workflow Automation
 
 | Category | Tools |
 |----------|-------|
-| **📁 Organize** | Merge PDF, Split PDF, Rotate Pages, Delete Pages, Reorder Pages, Page Numbers |
+| **📁 Organize** | Merge PDF, Split PDF (Ranges, Bookmarks &amp; Blank Separator Pages), Rotate Pages, Delete Pages, Reorder Pages, Page Numbers &amp; Bates Stamping |
 | **🔄 Convert from PDF** | PDF → Word, PDF → Excel, PDF → PowerPoint, PDF → Images, PDF → Text, PDF → Markdown |
-| **📥 Convert to PDF** | Images → PDF, Word → PDF, Excel → PDF, HTML → PDF |
-| **✏️ Edit & Annotate** | Add Watermark, Redact Text, Add Signature, Fill PDF Forms, Flatten PDF |
+| **📥 Convert to PDF** | Images → PDF, Word → PDF, Excel → PDF, PowerPoint → PDF, HTML → PDF |
+| **✏️ Edit & Annotate** | Visual Click-to-Edit PDF Studio, Add Watermark, Redact Text, Add Signature, Fill PDF Forms, Flatten PDF |
 | **🔐 Security** | Encrypt PDF, Unlock PDF |
-| **📊 Optimize** | Compress PDF, Compress Image (New!), Repair PDF, Compare PDFs |
-| **🤖 AI & Smart** | AI Summarizer, OCR (Text Recognition), PDF Translator, Accessibility Checker, Auto-Crop, Batch Convert |
+| **📊 Optimize & View** | Compress PDF &amp; Image (with **Target Size `&lt; KB`**), Repair PDF, Compare PDFs, Omni Viewer (PDF, DOCX, XLSX, PPTX, Images, Code, Hex) |
+| **🤖 AI & Smart** | AI Summarizer, OCR (Text Recognition), PDF Translator, PDF/A Archival, Auto-Crop, Batch Convert |
+
+### Power Features (Phases 3–4)
+- ⚡ **Workflow Recipes (`/recipes`)**: Chain multiple tools into 1-click saved automation pipelines (e.g., Compress → Bates Stamp → Watermark → Encrypt)
+- 🛡️ **Zero-Upload Privacy Badge & Telemetry**: Live session proof showing `0 B Uploaded` and local worker activity
+- 🗜️ **Smart Target File Size Compression**: Binary-search quality & resolution under a user-defined KB limit
+- 📦 **Direct `.zip` Input Extraction**: Drop or select `.zip` archives to unpack supported files automatically
+- 🗄️ **Local IndexedDB Vault**: Auto-saves your 10 most recent outputs locally with 1-click re-download, tool chaining, and **Wipe All Local Data**
 
 ---
 
@@ -74,17 +81,17 @@ The app features a beautiful, modern UI with **dark mode** and **light mode** su
 
 PDFMaxx is a **single-file Windows executable** (~1.2 MB) that contains the entire application embedded inside it:
 
-1. On launch, it extracts the HTML app to `%LOCALAPPDATA%\PDFMaxx\`
+1. On launch, it extracts the embedded Next.js static export (`out/`) to `%LOCALAPPDATA%\PDFMaxx\app\` and starts an ephemeral `127.0.0.1` HTTP server
 2. Opens it in your Chromium browser (Chrome/Edge/Brave) in **app mode** — no browser tabs, just a clean window
-3. All PDF processing happens **100% client-side in your browser** — your files never leave your computer
-4. Libraries (PDF.js, pdf-lib, JSZip, Tesseract.js, etc.) load from CDN on first use
+3. All PDF, OCR, Office, and Image processing runs **100% client-side in local Web Workers & WebAssembly** — your files never leave your computer
+4. Libraries (`pdf-lib`, `pdfjs-dist`, `jszip`, `xlsx`, `pptxgenjs`, `docx-preview`, `tesseract.js`) and workers are bundled via `npm` with zero runtime CDNs
 
 ### Tech Stack
-- **Frontend**: HTML5, Tailwind CSS, vanilla JavaScript
-- **PDF Engine**: [pdf-lib](https://pdf-lib.js.org/) + [PDF.js](https://mozilla.github.io/pdf.js/)
-- **OCR**: [Tesseract.js](https://tesseract.projectnaptha.com/)
-- **Office Export**: [JSZip](https://stuk.github.io/jszip/) + [SheetJS](https://sheetjs.com/) + [PptxGenJS](https://gitbrent.github.io/PptxGenJS/)
-- **Desktop Wrapper**: .NET Framework C# (no dependencies — uses built-in Windows .NET)
+- **Framework**: Next.js 16 (App Router, Static Export `output: 'export'`), React 19, TypeScript, Tailwind CSS v4, Zustand
+- **PDF Engine**: [pdf-lib](https://pdf-lib.js.org/) + [PDF.js](https://mozilla.github.io/pdf.js/) (local worker + CMaps + standard fonts)
+- **OCR**: [Tesseract.js](https://tesseract.projectnaptha.com/) (local WASM + worker)
+- **Office Export**: [JSZip](https://stuk.github.io/jszip/) + [SheetJS (`xlsx`)](https://sheetjs.com/) + [PptxGenJS](https://gitbrent.github.io/PptxGenJS/) + `docx-preview`
+- **Desktop Wrapper**: .NET Framework C# (`HttpListener` + Chrome/Edge `--app` mode)
 
 ---
 
@@ -94,43 +101,42 @@ PDFMaxx is a **single-file Windows executable** (~1.2 MB) that contains the enti
 
 ```text
 PDFMaxx/
-├── src/                          ← EDIT SOURCE CODE HERE
-│   ├── index.html                # Main HTML layout & UI shell
-│   ├── css/styles.css            # Custom CSS, Light/Dark mode & animations
-│   └── js/
-│       ├── tools-config.js       # 31 tool definitions, colors, icons & categories
-│       ├── state.js              # Global application state & file queue
-│       ├── pdf-engine.js         # PDF.js parser, DOCX/XLSX/PPTX builders
-│       ├── processor.js          # Execution engine for all 31 tools
-│       └── ui.js                 # Search, tool cards, live preview & listeners
+├── src/
+│   ├── app/                      # Next.js App Router (/, /recipes, /tools/[slug])
+│   ├── components/               # React workspace, Header, VaultDrawer, PrivacyBadge, RecipeBuilder
+│   ├── lib/                      # TypeScript PDF/Office/OCR engines, Viewer, Editor, Vault & Recipes
+│   ├── store/                    # Zustand global state & cross-route file queue
+│   └── __tests__/                # Vitest unit tests (7 suites)
+├── public/                       # Manifest, PWA sw.js, icons, synced local workers
+├── scripts/sync-workers.mjs      # Copies pdfjs-dist & tesseract.js workers into public/workers/
 ├── desktop/
-│   ├── PDFMaxxDesktop.cs         # C# desktop app launcher (embeds HTML at build)
+│   ├── PDFMaxxDesktop.cs         # C# desktop launcher serving out/ over 127.0.0.1
 │   ├── pdfmaxx.ico               # Application icon
-│   ├── build_standalone.py       # Builds self-contained PDFMaxx.exe
-│   ├── build_exe.py              # Bundles src/ into single-file index.html
+│   ├── build_standalone.py       # Packages out/ into PDFMaxx.exe
 │   └── main.js                   # Electron wrapper (alternative)
-├── dist/                         # Production output
-├── .github/workflows/            # CI/CD — auto-builds on push
+├── out/                          # Next.js production static export (gitignored)
+├── .github/workflows/            # CI/CD (GitHub Pages PWA & Windows PDFMaxx.exe)
 ├── Build_and_Launch_PDFMaxx.bat  # One-click build & launch
-├── PDFMaxx.exe                   # Standalone executable
-└── package.json                  # NPM / Electron config
+└── package.json                  # Next.js, Capacitor & test scripts
 ```
 
-### Build from Source
+### Build & Test from Source
 
 ```bash
-# Clone the repo
-git clone https://github.com/ArjunDineshMenon/PDFMaxx.git
-cd PDFMaxx
+# Install dependencies (Node.js 20+)
+npm install
 
-# Build standalone self-contained EXE (recommended)
+# Run local dev server
+npm run dev
+
+# Run verification checks
+npm run typecheck && npm run lint && npm test
+
+# Build Next.js static export into out/
+npm run build
+
+# Build standalone Windows EXE (on Windows)
 python desktop/build_standalone.py
-
-# Or build developer-mode EXE (requires src/ folder alongside)
-python desktop/build_standalone.py --dev
-
-# Or just double-click:
-# Build_and_Launch_PDFMaxx.bat
 ```
 
 ### VS Code Integration
@@ -170,30 +176,7 @@ npm run mobile:ios
 
 ---
 
-## 📱 Mobile App (Android & iOS)
-
-PDFMaxx includes a native mobile implementation powered by **Capacitor 6** and **Ionic**:
-
-- **Package ID**: `com.arjundineshmenon.pdfmaxx`
-- **Native Android Project**: [`android/`](android/) (Google Play Store ready)
-- **Native iOS Project**: [`ios/`](ios/) (Apple App Store ready)
-- **Native Plugins**: Document Camera Scanner, Native Share Sheet, Device Filesystem, Status Bar & Splash Screen
-
-```bash
-# Sync web build to native Android and iOS projects
-npm run mobile:prepare
-
-# Open in Android Studio
-npm run mobile:android
-
-# Open in Xcode (on macOS)
-npm run mobile:ios
-```
-
-📖 **Detailed step-by-step instructions for publishing to Google Play and Apple App Store**: [**Mobile Deployment Guide (`MOBILE_GUIDE.md`)**](MOBILE_GUIDE.md)
-
-
-Features I plan on Implementing:
+## Features I plan on Implementing:
 
 1. Killer Features Competitors Put Behind Paywalls
 Visual "Click-to-Edit" PDF Editor (Canva-style)

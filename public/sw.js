@@ -1,8 +1,9 @@
 // PDFMaxx — Offline Progressive Web App (PWA) Service Worker (Next.js Static Export)
-const CACHE_NAME = 'pdfmaxx-nextjs-v1';
+const CACHE_NAME = 'pdfmaxx-nextjs-v2';
 
 const PRECACHE_ASSETS = [
   './',
+  './recipes/',
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png',
