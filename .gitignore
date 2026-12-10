@@ -8,8 +8,11 @@ dist/
 public/workers/
 desktop/_PDFMaxxDesktop_Generated.cs
 desktop/out_bundle.zip
+__pycache__/
+*.pyc
 *.tmp
 next-env.d.ts
+tsconfig.tsbuildinfo
 
 # OS files
 Thumbs.db

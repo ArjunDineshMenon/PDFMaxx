@@ -919,13 +919,16 @@ ${pagesHtml.join('\n')}
     (primaryFile.pagesData || []).forEach((pInfo: any, idx: number) => {
       mdSections.push(`## Page ${idx + 1}\n`);
       if (pInfo.lines && pInfo.lines.length) {
-        pInfo.lines.forEach((l: { isHeading?: boolean; cols?: string[]; text: string }) => {
-          if (l.isHeading) {
-            mdSections.push(`### ${l.text}\n`);
-          } else if (l.cols && l.cols.length >= 2) {
-            mdSections.push(`| ${l.cols.join(' | ')} |`);
-          } else {
-            mdSections.push(l.text);
+        pInfo.lines.forEach((l: string | { isHeading?: boolean; cols?: string[]; text?: string }) => {
+          const lineText = typeof l === 'string' ? l : l.text || '';
+          const cols = typeof l === 'string' ? undefined : l.cols;
+          const isHeading = typeof l === 'string' ? false : l.isHeading;
+          if (isHeading) {
+            mdSections.push(`### ${lineText}\n`);
+          } else if (cols && cols.length >= 2) {
+            mdSections.push(`| ${cols.join(' | ')} |`);
+          } else if (lineText) {
+            mdSections.push(lineText);
           }
         });
         mdSections.push('');
@@ -944,9 +947,11 @@ ${pagesHtml.join('\n')}
     const headingsFound: string[] = [];
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     pagesData.forEach((p: any, idx: number) => {
-      (p.lines || []).forEach((l: { isHeading?: boolean; text: string }) => {
-        if (l.isHeading && l.text.length > 3) headingsFound.push(`Page ${idx + 1}: ${l.text}`);
-        if (l.text.length > 25) allLines.push({ page: idx + 1, text: l.text });
+      (p.lines || []).forEach((l: string | { isHeading?: boolean; text?: string }) => {
+        const lineText = typeof l === 'string' ? l : l.text || '';
+        const isHeading = typeof l === 'string' ? false : l.isHeading;
+        if (isHeading && lineText.length > 3) headingsFound.push(`Page ${idx + 1}: ${lineText}`);
+        if (lineText.length > 25) allLines.push({ page: idx + 1, text: lineText });
       });
     });
 

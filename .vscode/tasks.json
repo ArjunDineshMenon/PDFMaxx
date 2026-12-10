@@ -2,24 +2,31 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "Build & Launch PDFMaxx.exe",
-      "type": "shell",
-      "command": "${workspaceFolder}/Build_and_Launch_PDFMaxx.bat",
+      "label": "Next.js Dev Server",
+      "type": "npm",
+      "script": "dev",
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "Next.js Static Build (out/)",
+      "type": "npm",
+      "script": "build",
       "group": {
         "kind": "build",
         "isDefault": true
       },
+      "problemMatcher": []
+    },
+    {
+      "label": "Build & Launch PDFMaxx.exe",
+      "type": "shell",
+      "command": "${workspaceFolder}/Build_and_Launch_PDFMaxx.bat",
+      "group": "build",
       "presentation": {
         "reveal": "always",
         "panel": "shared"
       },
-      "problemMatcher": []
-    },
-    {
-      "label": "Bundle src/ into dist/index.html & PDFMaxx.exe (Python)",
-      "type": "shell",
-      "command": "python desktop/build_exe.py",
-      "group": "build",
       "problemMatcher": []
     }
   ]

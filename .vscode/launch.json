@@ -2,10 +2,11 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Launch PDFMaxx (Modular src/index.html in Edge)",
+      "name": "Next.js: Launch Edge at localhost:3000",
       "type": "msedge",
       "request": "launch",
-      "file": "${workspaceFolder}/src/index.html"
+      "url": "http://localhost:3000",
+      "webRoot": "${workspaceFolder}/src"
     },
     {
       "name": "Launch PDFMaxx Desktop App (Electron)",

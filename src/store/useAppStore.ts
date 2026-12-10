@@ -10,14 +10,26 @@ export interface PageMeta {
   thumbDataUrl?: string | null;
 }
 
+export interface PageExtractedLine {
+  y?: number;
+  text: string;
+  cols?: string[];
+  fontSize?: number;
+  isHeading?: boolean;
+}
+
 export interface PageExtractedData {
-  pageNum: number;
-  width: number;
-  height: number;
-  lines: string[];
+  pageNum?: number;
+  pageNumber?: number;
+  width?: number;
+  height?: number;
+  lines: PageExtractedLine[];
   plainText: string;
-  items: unknown[];
-  thumbDataUrl: string | null;
+  items?: unknown[];
+  rawItems?: unknown[];
+  tableRows?: unknown[][];
+  embeddedImages?: Array<{ name: string; bytes: Uint8Array; isPng: boolean }>;
+  thumbDataUrl?: string | null;
 }
 
 export interface UploadedFileItem {

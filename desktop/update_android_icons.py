@@ -2,10 +2,10 @@ import os
 from PIL import Image
 
 res_dir = os.path.join(os.path.dirname(__file__), '..', 'android', 'app', 'src', 'main', 'res')
-src_icon_path = os.path.join(os.path.dirname(__file__), '..', 'src', 'icons', 'icon-512.png')
+src_icon_path = os.path.join(os.path.dirname(__file__), '..', 'public', 'icons', 'icon-512.png')
 
 if not os.path.exists(src_icon_path):
-    src_icon_path = os.path.join(os.path.dirname(__file__), '..', 'src', 'icons', 'icon-192.png')
+    src_icon_path = os.path.join(os.path.dirname(__file__), '..', 'public', 'icons', 'icon-192.png')
 
 base_img = Image.open(src_icon_path).convert('RGBA')
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { TOOLS } from '@/lib/tools-config';
@@ -9,6 +9,17 @@ import { useAppStore } from '@/store/useAppStore';
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
+const emptySubscribe = () => () => {};
+
+function getIsIosInstallable(): boolean {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
+  const isStandalone =
+    window.matchMedia('(display-mode: standalone)').matches ||
+    (navigator as unknown as { standalone?: boolean }).standalone === true;
+  const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  return isIos && !isStandalone;
 }
 
 export function Header() {
@@ -20,22 +31,15 @@ export function Header() {
 
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [showIosModal, setShowIosModal] = useState(false);
-  const [canInstall, setCanInstall] = useState(false);
+  const [promptInstallable, setPromptInstallable] = useState(false);
+  const iosInstallable = useSyncExternalStore(emptySubscribe, getIsIosInstallable, () => false);
+  const canInstall = promptInstallable || iosInstallable;
 
   useEffect(() => {
-    const isStandalone =
-      typeof window !== 'undefined' &&
-      (window.matchMedia('(display-mode: standalone)').matches || (navigator as unknown as { standalone?: boolean }).standalone === true);
-    const isIos = typeof navigator !== 'undefined' && /iphone|ipad|ipod/i.test(navigator.userAgent);
-
-    if (isIos && !isStandalone) {
-      setCanInstall(true);
-    }
-
     const handleBeforeInstall = (e: Event) => {
       e.preventDefault();
       setDeferredPrompt(e as BeforeInstallPromptEvent);
-      setCanInstall(true);
+      setPromptInstallable(true);
     };
 
     window.addEventListener('beforeinstallprompt', handleBeforeInstall);
@@ -47,7 +51,7 @@ export function Header() {
       await deferredPrompt.prompt();
       const res = await deferredPrompt.userChoice;
       if (res.outcome === 'accepted') {
-        setCanInstall(false);
+        setPromptInstallable(false);
       }
       setDeferredPrompt(null);
     } else {

@@ -1,7 +1,7 @@
 import os
 from PIL import Image, ImageDraw, ImageFont
 
-icons_dir = os.path.join(os.path.dirname(__file__), '..', 'src', 'icons')
+icons_dir = os.path.join(os.path.dirname(__file__), '..', 'public', 'icons')
 os.makedirs(icons_dir, exist_ok=True)
 
 ico_path = os.path.join(os.path.dirname(__file__), 'pdfmaxx.ico')

@@ -9,6 +9,9 @@
     "build:gh": "node scripts/sync-workers.mjs && GITHUB_PAGES=true next build",
     "build:standalone": "npm run build && python3 desktop/build_standalone.py",
     "build:bundle": "npm run build",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
     "sync-workers": "node scripts/sync-workers.mjs",
     "mobile:prepare": "npm run build && npx cap sync",
     "mobile:sync": "npx cap sync",
@@ -47,8 +50,11 @@
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.1",
     "postcss": "^8.5.34",
     "tailwindcss": "^4.3.5",
-    "typescript": "^7.0.2"
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
   }
 }

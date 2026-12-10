@@ -55,8 +55,8 @@ export function ToolOptionsPanel({ tool, options, onChange }: ToolOptionsPanelPr
 
   // Stop camera stream on unmount/tool change
   useEffect(() => {
+    const video = videoRef.current;
     return () => {
-      const video = videoRef.current;
       if (video?.srcObject) {
         (video.srcObject as MediaStream).getTracks().forEach((t) => t.stop());
         video.srcObject = null;
