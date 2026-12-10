@@ -1,7 +1,7 @@
 {
   "appId": "com.arjundineshmenon.pdfmaxx",
   "appName": "PDFMaxx",
-  "webDir": "dist",
+  "webDir": "out",
   "server": {
     "androidScheme": "https",
     "cleartext": true

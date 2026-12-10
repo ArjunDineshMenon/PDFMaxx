@@ -2,9 +2,14 @@
 node_modules/
 
 # Build intermediates and output
+.next/
+out/
 dist/
+public/workers/
 desktop/_PDFMaxxDesktop_Generated.cs
+desktop/out_bundle.zip
 *.tmp
+next-env.d.ts
 
 # OS files
 Thumbs.db

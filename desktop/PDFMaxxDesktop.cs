@@ -2,100 +2,205 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.IO.Compression;
+using System.Net;
+using System.Net.Sockets;
 using System.Reflection;
-using System.Text;
+using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
 class PDFMaxxDesktopApp {
-    // ---- EMBEDDED HTML (injected at build time by build_standalone.py) ----
-    static string EMBEDDED_HTML_B64 = "__PDFMAXX_HTML_B64_PLACEHOLDER__";
+    static string EMBEDDED_BUILD_HASH = "__PDFMAXX_BUILD_HASH__";
+
+    static readonly Dictionary<string, string> MimeTypes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) {
+        { ".html", "text/html; charset=utf-8" },
+        { ".htm", "text/html; charset=utf-8" },
+        { ".js", "application/javascript; charset=utf-8" },
+        { ".mjs", "application/javascript; charset=utf-8" },
+        { ".css", "text/css; charset=utf-8" },
+        { ".json", "application/json; charset=utf-8" },
+        { ".wasm", "application/wasm" },
+        { ".png", "image/png" },
+        { ".jpg", "image/jpeg" },
+        { ".jpeg", "image/jpeg" },
+        { ".webp", "image/webp" },
+        { ".svg", "image/svg+xml" },
+        { ".ico", "image/x-icon" },
+        { ".woff2", "font/woff2" },
+        { ".woff", "font/woff" },
+        { ".ttf", "font/ttf" },
+        { ".txt", "text/plain; charset=utf-8" },
+        { ".bcmap", "application/octet-stream" },
+        { ".properties", "text/plain; charset=utf-8" },
+        { ".pfb", "application/octet-stream" }
+    };
 
     [STAThread]
     static void Main() {
-        string appDir = Path.Combine(
+        string appBase = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "PDFMaxx"
         );
-        try { Directory.CreateDirectory(appDir); } catch { }
-        string htmlPath = Path.Combine(appDir, "PDFMaxx_App.html");
-        bool ready = false;
+        string webRoot = Path.Combine(appBase, "app");
+        string profileDir = Path.Combine(appBase, "profile");
+        try {
+            Directory.CreateDirectory(appBase);
+            Directory.CreateDirectory(profileDir);
+        } catch { }
 
-        // --- Strategy 1: Developer mode (running alongside src/ folder) ---
-        string baseDir = AppDomain.CurrentDomain.BaseDirectory;
-        string srcHtml = Path.Combine(baseDir, "src", "index.html");
-        if (File.Exists(srcHtml)) {
-            htmlPath = srcHtml;
-            ready = true;
+        // Strategy 1: Sibling Next.js static export out/ directory (Developer mode)
+        string exeDir = AppDomain.CurrentDomain.BaseDirectory;
+        string devOutDir = Path.Combine(exeDir, "out");
+        bool ready = Directory.Exists(devOutDir) && File.Exists(Path.Combine(devOutDir, "index.html"));
+        if (ready) {
+            webRoot = devOutDir;
         }
 
-        // --- Strategy 2: Sibling index.html (next to PDFMaxx.exe) ---
+        // Strategy 2: Extract embedded Next.js static out_bundle.zip
         if (!ready) {
-            string rootHtml = Path.Combine(baseDir, "index.html");
-            if (File.Exists(rootHtml)) {
-                htmlPath = rootHtml;
-                ready = true;
-            }
-        }
+            string hashFile = Path.Combine(appBase, ".build_hash");
+            string currentHash = File.Exists(hashFile) ? File.ReadAllText(hashFile).Trim() : "";
+            bool needsExtract = !Directory.Exists(webRoot)
+                || !File.Exists(Path.Combine(webRoot, "index.html"))
+                || (!EMBEDDED_BUILD_HASH.StartsWith("__PDFMAXX_") && currentHash != EMBEDDED_BUILD_HASH);
 
-        // --- Strategy 3: Extract from Assembly Manifest Resource ---
-        if (!ready) {
-            try {
-                Assembly asm = Assembly.GetExecutingAssembly();
-                string[] resNames = asm.GetManifestResourceNames();
-                string targetRes = null;
-                foreach (string name in resNames) {
-                    if (name.IndexOf("index.html", StringComparison.OrdinalIgnoreCase) >= 0) {
-                        targetRes = name;
-                        break;
-                    }
-                }
-                if (targetRes != null) {
-                    using (Stream resStream = asm.GetManifestResourceStream(targetRes)) {
-                        if (resStream != null) {
-                            using (FileStream fs = new FileStream(htmlPath, FileMode.Create, FileAccess.Write, FileShare.ReadWrite)) {
-                                byte[] buf = new byte[65536];
-                                int len;
-                                while ((len = resStream.Read(buf, 0, buf.Length)) > 0) {
-                                    fs.Write(buf, 0, len);
-                                }
-                            }
-                            ready = true;
+            if (needsExtract) {
+                try {
+                    Assembly asm = Assembly.GetExecutingAssembly();
+                    string targetRes = null;
+                    foreach (string name in asm.GetManifestResourceNames()) {
+                        if (name.IndexOf("out_bundle.zip", StringComparison.OrdinalIgnoreCase) >= 0) {
+                            targetRes = name;
+                            break;
                         }
                     }
+                    if (targetRes != null) {
+                        string zipTmp = Path.Combine(appBase, "out_bundle.zip");
+                        using (Stream resStream = asm.GetManifestResourceStream(targetRes)) {
+                            if (resStream != null) {
+                                using (FileStream fs = new FileStream(zipTmp, FileMode.Create, FileAccess.Write, FileShare.None)) {
+                                    resStream.CopyTo(fs);
+                                }
+                            }
+                        }
+                        if (Directory.Exists(webRoot)) {
+                            try { Directory.Delete(webRoot, true); } catch { }
+                        }
+                        Directory.CreateDirectory(webRoot);
+                        ZipFile.ExtractToDirectory(zipTmp, webRoot);
+                        try { File.Delete(zipTmp); } catch { }
+                        if (!EMBEDDED_BUILD_HASH.StartsWith("__PDFMAXX_")) {
+                            File.WriteAllText(hashFile, EMBEDDED_BUILD_HASH);
+                        }
+                        ready = true;
+                    }
+                } catch {
+                    if (File.Exists(Path.Combine(webRoot, "index.html"))) ready = true;
                 }
-            } catch {
-                if (File.Exists(htmlPath)) ready = true;
-            }
-        }
-
-        // --- Strategy 4: Extract from Base64 string in binary ---
-        if (!ready && !string.IsNullOrEmpty(EMBEDDED_HTML_B64) && !EMBEDDED_HTML_B64.StartsWith("__PDFMAXX_")) {
-            try {
-                byte[] htmlBytes = Convert.FromBase64String(EMBEDDED_HTML_B64);
-                File.WriteAllBytes(htmlPath, htmlBytes);
+            } else {
                 ready = true;
-            } catch {
-                if (File.Exists(htmlPath)) ready = true;
             }
         }
 
-        // Check if we have a valid HTML file to launch
-        if (!ready && !File.Exists(htmlPath)) {
+        if (!ready || !File.Exists(Path.Combine(webRoot, "index.html"))) {
             MessageBox.Show(
                 "Could not find or extract the PDFMaxx application files.\n\n" +
-                "Looked in:\n" +
-                "  - " + baseDir + "\n" +
-                "  - " + htmlPath + "\n\n" +
-                "Please ensure the application was built as a standalone executable.",
+                "Please build the Next.js export ('npm run build') or run build_standalone.py.",
                 "PDFMaxx Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return;
         }
 
-        string fileUri = new Uri(htmlPath).AbsoluteUri;
-        string appArgs = "--app=\"" + fileUri + "\" --window-size=1400,900 --disable-features=msWebOOUI";
+        int port = FindFreePort();
+        string baseUrl = "http://127.0.0.1:" + port + "/";
+        HttpListener listener = new HttpListener();
+        listener.Prefixes.Add(baseUrl);
+        listener.Start();
 
-        // Attempt 1: Detected Chromium browser executable
+        CancellationTokenSource cts = new CancellationTokenSource();
+        Thread serverThread = new Thread(() => ServeLoop(listener, webRoot, cts.Token));
+        serverThread.IsBackground = true;
+        serverThread.Start();
+
+        string appArgs = "--app=\"" + baseUrl + "\" --user-data-dir=\"" + profileDir + "\" --window-size=1400,900 --disable-features=msWebOOUI";
+        Process browserProc = LaunchChromium(appArgs);
+
+        if (browserProc != null) {
+            try { browserProc.WaitForExit(); } catch { }
+        } else {
+            try {
+                Process.Start(new ProcessStartInfo(baseUrl) { UseShellExecute = true });
+                Thread.Sleep(600000);
+            } catch {
+                MessageBox.Show(
+                    "Could not find Microsoft Edge, Google Chrome, or Brave Browser.",
+                    "PDFMaxx — Browser Required", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
+        cts.Cancel();
+        try { listener.Stop(); } catch { }
+    }
+
+    static int FindFreePort() {
+        TcpListener l = new TcpListener(IPAddress.Loopback, 0);
+        l.Start();
+        int port = ((IPEndPoint)l.LocalEndpoint).Port;
+        l.Stop();
+        return port;
+    }
+
+    static void ServeLoop(HttpListener listener, string webRoot, CancellationToken token) {
+        string fullRoot = Path.GetFullPath(webRoot);
+        while (!token.IsCancellationRequested && listener.IsListening) {
+            try {
+                HttpListenerContext ctx = listener.GetContext();
+                ThreadPool.QueueUserWorkItem(_ => HandleRequest(ctx, fullRoot));
+            } catch {
+                if (token.IsCancellationRequested) break;
+            }
+        }
+    }
+
+    static void HandleRequest(HttpListenerContext ctx, string fullRoot) {
+        try {
+            string relPath = Uri.UnescapeDataString(ctx.Request.Url.AbsolutePath ?? "/").TrimStart('/');
+            relPath = relPath.Replace('/', Path.DirectorySeparatorChar);
+            string candidate = Path.GetFullPath(Path.Combine(fullRoot, relPath));
+
+            if (!candidate.StartsWith(fullRoot, StringComparison.OrdinalIgnoreCase)) {
+                ctx.Response.StatusCode = 403;
+                ctx.Response.Close();
+                return;
+            }
+
+            if (Directory.Exists(candidate)) {
+                candidate = Path.Combine(candidate, "index.html");
+            } else if (!File.Exists(candidate) && File.Exists(candidate + ".html")) {
+                candidate = candidate + ".html";
+            } else if (!File.Exists(candidate)) {
+                string fallback = Path.Combine(fullRoot, "404.html");
+                candidate = File.Exists(fallback) ? fallback : Path.Combine(fullRoot, "index.html");
+                ctx.Response.StatusCode = File.Exists(fallback) ? 404 : 200;
+            }
+
+            string ext = Path.GetExtension(candidate);
+            string mime;
+            if (!MimeTypes.TryGetValue(ext, out mime)) {
+                mime = "application/octet-stream";
+            }
+            ctx.Response.ContentType = mime;
+
+            byte[] data = File.ReadAllBytes(candidate);
+            ctx.Response.ContentLength64 = data.Length;
+            ctx.Response.OutputStream.Write(data, 0, data.Length);
+            ctx.Response.OutputStream.Close();
+        } catch {
+            try { ctx.Response.Abort(); } catch { }
+        }
+    }
+
+    static Process LaunchChromium(string appArgs) {
         string browser = FindChromiumBrowser();
         if (!string.IsNullOrEmpty(browser) && File.Exists(browser)) {
             try {
@@ -103,12 +208,10 @@ class PDFMaxxDesktopApp {
                 psi.FileName = browser;
                 psi.Arguments = appArgs;
                 psi.UseShellExecute = false;
-                Process.Start(psi);
-                return;
+                return Process.Start(psi);
             } catch { }
         }
 
-        // Attempt 2: Try short names via PATH
         string[] shortNames = new string[] { "msedge.exe", "chrome.exe", "brave.exe" };
         foreach (string name in shortNames) {
             try {
@@ -116,46 +219,30 @@ class PDFMaxxDesktopApp {
                 psi.FileName = name;
                 psi.Arguments = appArgs;
                 psi.UseShellExecute = true;
-                Process.Start(psi);
-                return;
+                return Process.Start(psi);
             } catch { }
         }
-
-        // Attempt 3: Last resort — open with system default handler
-        try {
-            Process.Start(new ProcessStartInfo(htmlPath) { UseShellExecute = true });
-        } catch {
-            MessageBox.Show(
-                "Could not find a modern browser to open PDFMaxx.\n\n" +
-                "PDFMaxx requires Microsoft Edge, Google Chrome, or Brave Browser.\n" +
-                "Please install one of these browsers to continue.",
-                "PDFMaxx — Browser Required", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-        }
+        return null;
     }
 
     static string FindChromiumBrowser() {
-        // 1. Check App Paths in Windows Registry (standard installation registration)
         string[] appNames = new string[] { "msedge.exe", "chrome.exe", "brave.exe", "vivaldi.exe" };
         foreach (string app in appNames) {
             string p = GetAppPathFromRegistry(app);
             if (!string.IsNullOrEmpty(p) && File.Exists(p)) return p;
         }
 
-        // 2. Check standard Program Files and LocalAppData paths
         string progFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
         string progFilesX86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
         string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
 
         string[] candidatePaths = new string[] {
-            // Edge
             Path.Combine(progFilesX86, @"Microsoft\Edge\Application\msedge.exe"),
             Path.Combine(progFiles, @"Microsoft\Edge\Application\msedge.exe"),
             Path.Combine(localAppData, @"Microsoft\Edge\Application\msedge.exe"),
-            // Chrome
             Path.Combine(progFiles, @"Google\Chrome\Application\chrome.exe"),
             Path.Combine(progFilesX86, @"Google\Chrome\Application\chrome.exe"),
             Path.Combine(localAppData, @"Google\Chrome\Application\chrome.exe"),
-            // Brave
             Path.Combine(progFiles, @"BraveSoftware\Brave-Browser\Application\brave.exe"),
             Path.Combine(progFilesX86, @"BraveSoftware\Brave-Browser\Application\brave.exe"),
             Path.Combine(localAppData, @"BraveSoftware\Brave-Browser\Application\brave.exe"),
@@ -165,7 +252,6 @@ class PDFMaxxDesktopApp {
             if (!string.IsNullOrEmpty(path) && File.Exists(path)) return path;
         }
 
-        // 3. Check EdgeCore (present on Windows 10/11)
         try {
             string edgeCoreDir = Path.Combine(progFilesX86, @"Microsoft\EdgeCore");
             if (Directory.Exists(edgeCoreDir)) {
@@ -174,7 +260,6 @@ class PDFMaxxDesktopApp {
             }
         } catch { }
 
-        // 4. Check registry ProgId for browsers
         string[] progIdKeys = new string[] {
             @"MSEdgeHTM\shell\open\command",
             @"ChromeHTML\shell\open\command",

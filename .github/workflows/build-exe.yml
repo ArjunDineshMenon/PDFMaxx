@@ -17,10 +17,21 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+
+      - name: Install dependencies and build Next.js static export
+        run: |
+          npm ci
+          npm run build
 
       - name: Build self-contained PDFMaxx.exe
         run: python desktop/build_standalone.py
@@ -31,33 +42,25 @@ jobs:
           name: PDFMaxx-Windows
           path: PDFMaxx.exe
 
-      # Create a GitHub Release when a tag is pushed (e.g. v2.0.0)
       - name: Create GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           name: "PDFMaxx ${{ github.ref_name }}"
           body: |
-            ## PDFMaxx ${{ github.ref_name }} — All-in-One 32-Tool PDF & Image Suite
+            ## PDFMaxx ${{ github.ref_name }} — All-in-One 33-Tool PDF & Image Suite
 
             ### ⬇️ Download
             Download **PDFMaxx.exe** below — it's a single standalone file, no installation needed!
 
             ### What's included
-            - 32 PDF & image tools: image compress, merge, split, compress, convert, edit, sign, OCR, AI summarize, and more
+            - 33 PDF, image, office, OCR, visual editor & AI tools powered by Next.js static export
             - Beautiful dark/light mode UI
-            - 100% client-side — your files never leave your device
-            - Runs in Chrome, Edge, or Brave in app mode
-
-            ### How to use
-            1. Download `PDFMaxx.exe` below
-            2. Double-click to run (no install needed)
-            3. Windows SmartScreen may warn — click "More info" → "Run anyway"
+            - 100% offline & client-side — your files never leave your device
           files: PDFMaxx.exe
           draft: false
           prerelease: false
 
-      # Also create/update the "latest" release for direct download links
       - name: Update latest release
         if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
         uses: softprops/action-gh-release@v2
@@ -69,12 +72,9 @@ jobs:
 
             **⬇️ Download PDFMaxx.exe below** — single file, no installation needed!
 
-            This is an automatically updated build from the latest commit on the main branch.
-            For stable releases, see the [Releases](../../releases) page.
-
-            - 32 PDF & image tools built-in
+            - 33 PDF & image tools built-in
             - 100% offline, client-side processing
-            - ~1.2 MB standalone Windows executable
+            - Standalone Windows executable with embedded Next.js static export
           files: PDFMaxx.exe
           draft: false
           prerelease: false

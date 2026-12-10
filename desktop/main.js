@@ -7,18 +7,22 @@ function createWindow() {
     height: 900,
     minWidth: 960,
     minHeight: 640,
-    title: 'PDFMaxx — 31-Tool PDF Converter, Editor & AI Suite',
+    title: 'PDFMaxx — 33-Tool PDF Converter, Editor & AI Suite',
     autoHideMenuBar: true,
     backgroundColor: '#090D16',
     webPreferences: {
       nodeIntegration: false,
-      contextIsolation: true
-    }
+      contextIsolation: true,
+    },
   });
 
-  // Load the modular src/index.html for easy VS Code editing
-  const srcHtml = path.join(__dirname, '..', 'src', 'index.html');
-  win.loadFile(srcHtml);
+  const devUrl = process.env.ELECTRON_START_URL;
+  if (devUrl) {
+    win.loadURL(devUrl);
+  } else {
+    const outHtml = path.join(__dirname, '..', 'out', 'index.html');
+    win.loadFile(outHtml);
+  }
 }
 
 app.whenReady().then(createWindow);
