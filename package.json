@@ -2,7 +2,6 @@
   "name": "pdfmaxx",
   "version": "2.0.0",
   "description": "PDFMaxx — 33-in-1 Private Client-Side PDF Converter, Editor, Workflow Recipes & Mobile Suite",
-  "main": "desktop/main.js",
   "scripts": {
     "dev": "node scripts/sync-workers.mjs && next dev",
     "build": "node scripts/sync-workers.mjs && next build",
@@ -24,7 +23,6 @@
   "license": "UNLICENSED",
   "dependencies": {
     "@capacitor/android": "^6.2.0",
-    "@capacitor/camera": "^6.1.2",
     "@capacitor/core": "^6.2.0",
     "@capacitor/filesystem": "^6.0.2",
     "@capacitor/haptics": "^6.0.2",

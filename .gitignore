@@ -8,6 +8,7 @@ dist/
 public/workers/
 desktop/_PDFMaxxDesktop_Generated.cs
 desktop/out_bundle.zip
+PDFMaxx.exe
 __pycache__/
 *.pyc
 *.tmp

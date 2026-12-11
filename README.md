@@ -30,7 +30,6 @@
 | Source | Download Link | Description |
 |--------|---------------|-------------|
 | 🚀 **GitHub Release** | [**Download PDFMaxx.exe (Latest Release)**](https://github.com/ArjunDineshMenon/PDFMaxx/releases/latest/download/PDFMaxx.exe) | Recommended standalone build |
-| ⚡ **Direct Repo Mirror** | [**Download PDFMaxx.exe (Direct Mirror)**](https://github.com/ArjunDineshMenon/PDFMaxx/raw/main/PDFMaxx.exe) | Instant direct download from repo |
 | 📦 **All Releases** | [**View GitHub Releases**](https://github.com/ArjunDineshMenon/PDFMaxx/releases) | Release notes, changelog & tags |
 
 ### How to use:
@@ -112,8 +111,7 @@ PDFMaxx/
 ├── desktop/
 │   ├── PDFMaxxDesktop.cs         # C# desktop launcher serving out/ over 127.0.0.1
 │   ├── pdfmaxx.ico               # Application icon
-│   ├── build_standalone.py       # Packages out/ into PDFMaxx.exe
-│   └── main.js                   # Electron wrapper (alternative)
+│   └── build_standalone.py       # Packages out/ into PDFMaxx.exe
 ├── out/                          # Next.js production static export (gitignored)
 ├── .github/workflows/            # CI/CD (GitHub Pages PWA & Windows PDFMaxx.exe)
 ├── Build_and_Launch_PDFMaxx.bat  # One-click build & launch
@@ -142,7 +140,7 @@ python desktop/build_standalone.py
 ### VS Code Integration
 
 - **`Ctrl+Shift+B`** — Build & launch PDFMaxx.exe
-- **`F5`** — Launch in Edge debugger / Electron
+- **`F5`** — Launch Next.js in Edge debugger at localhost:3000
 - Edit any file in `src/` and changes take effect on next launch (dev mode)
 
 ### Requirements for Building
