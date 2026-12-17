@@ -8,16 +8,20 @@ import {
 import { getToolById } from '@/lib/tools-config';
 
 describe('featured-slides', () => {
-  it('resolves all 6 spotlight slides including PDF to Word, Word to PDF, and PowerPoint to PDF', () => {
+  it('resolves all 10 spotlight slides including PDF to Word, Word to PDF, and PowerPoint to PDF', () => {
     const slides = getFeaturedSlides();
     expect(slides).toHaveLength(FEATURED_SLIDES.length);
-    expect(slides).toHaveLength(6);
+    expect(slides).toHaveLength(10);
 
     const ids = slides.map((s) => s.toolId);
     expect(new Set(ids).size).toBe(slides.length);
     expect(ids).toContain('pdf-to-word');
     expect(ids).toContain('word-to-pdf');
     expect(ids).toContain('powerpoint-to-pdf');
+    expect(ids).toContain('split-pdf');
+    expect(ids).toContain('sign-pdf');
+    expect(ids).toContain('ocr-pdf');
+    expect(ids).toContain('ai-summarizer');
 
     for (const slide of slides) {
       expect(slide.headline.trim().length).toBeGreaterThan(0);

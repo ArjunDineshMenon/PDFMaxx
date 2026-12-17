@@ -3,7 +3,7 @@
 import { useCallback, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { shareOutputFile, triggerLightHaptic } from '@/lib/native-bridge';
+import { isTauriDesktop, saveOutputFileWithDialog, shareOutputFile, triggerLightHaptic } from '@/lib/native-bridge';
 import { formatBytes, inspectUploadedFile } from '@/lib/pdf-engine';
 import { executeToolWorkflow, type ToolRunOptions } from '@/lib/processor';
 import { generateSampleFilesForTool } from '@/lib/sample-loader';
@@ -186,6 +186,22 @@ export function ToolWorkspace({ toolId }: ToolWorkspaceProps) {
     }
   };
 
+  const handleDownloadClick = async (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!lastOutput || !isTauriDesktop()) return;
+    e.preventDefault();
+    try {
+      const res = await saveOutputFileWithDialog({
+        filename: lastOutput.filename,
+        bytes: lastOutput.bytes,
+      });
+      if (res === 'saved') {
+        showToast(`Saved ${lastOutput.filename}!`, '#10B981');
+      }
+    } catch (err) {
+      showToast(`Save failed: ${(err as Error).message}`, '#E11D48');
+    }
+  };
+
   const handleShare = async () => {
     if (!lastOutput) return;
     try {
@@ -195,7 +211,11 @@ export function ToolWorkspace({ toolId }: ToolWorkspaceProps) {
         mimeType: lastOutput.mime,
         title: tool.title,
       });
-      if (outcome === 'capacitor') {
+      if (outcome === 'tauri') {
+        showToast(`Saved ${lastOutput.filename}!`, '#10B981');
+      } else if (outcome === 'cancelled') {
+        return;
+      } else if (outcome === 'capacitor') {
         showToast('Shared via native mobile sheet!', '#0284C7');
       } else if (outcome === 'webshare') {
         showToast('File shared!', '#0284C7');
@@ -772,6 +792,7 @@ export function ToolWorkspace({ toolId }: ToolWorkspaceProps) {
                 <a
                   href={lastOutput.blobUrl}
                   download={lastOutput.filename}
+                  onClick={handleDownloadClick}
                   className="flex-1 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm text-center shadow flex items-center justify-center gap-2 transition-colors"
                 >
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">

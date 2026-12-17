@@ -15,6 +15,7 @@ export function FeaturedCarousel() {
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const touchStartX = useRef<number | null>(null);
+  const didSwipeRef = useRef(false);
 
   const slideCount = slides.length;
 
@@ -60,6 +61,7 @@ export function FeaturedCarousel() {
   };
 
   const handleTouchStart = (e: React.TouchEvent<HTMLElement>) => {
+    didSwipeRef.current = false;
     touchStartX.current = e.touches[0]?.clientX ?? null;
   };
 
@@ -69,6 +71,7 @@ export function FeaturedCarousel() {
     const delta = endX - touchStartX.current;
     touchStartX.current = null;
     if (Math.abs(delta) < SWIPE_THRESHOLD_PX) return;
+    didSwipeRef.current = true;
     if (delta < 0) goNext();
     else goPrev();
   };
@@ -85,7 +88,7 @@ export function FeaturedCarousel() {
       onBlurCapture={() => setIsPaused(false)}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
-      className="relative rounded-3xl overflow-hidden shadow-xl shadow-slate-900/15 dark:shadow-black/50 ring-1 ring-black/5 dark:ring-white/10 focus:outline-none focus:ring-2 focus:ring-rose-500"
+      className="group relative rounded-3xl overflow-hidden shadow-xl shadow-slate-900/15 dark:shadow-black/50 ring-1 ring-black/5 dark:ring-white/10 focus:outline-none"
     >
       {/* Sliding Horizontal Track */}
       <div
@@ -93,13 +96,21 @@ export function FeaturedCarousel() {
         style={{ transform: `translateX(-${activeIndex * 100}%)` }}
       >
         {slides.map((slide, idx) => (
-          <div
+          <Link
             key={slide.tool.id}
+            href={`/tools/${slide.tool.id}`}
+            tabIndex={idx === activeIndex ? 0 : -1}
             role="group"
             aria-roledescription="slide"
-            aria-label={`${idx + 1} of ${slideCount}: ${slide.headline}`}
+            aria-label={`${idx + 1} of ${slideCount}: ${slide.headline} — Open tool`}
             aria-hidden={idx !== activeIndex}
-            className={`relative w-full shrink-0 bg-gradient-to-br ${slide.gradientClass} text-white px-10 sm:px-14 lg:px-16 py-7 sm:py-9 lg:py-10 min-h-[250px] sm:min-h-[285px] flex items-center`}
+            onClick={(e) => {
+              if (didSwipeRef.current) {
+                e.preventDefault();
+                didSwipeRef.current = false;
+              }
+            }}
+            className={`group/slide relative w-full shrink-0 bg-gradient-to-br ${slide.gradientClass} text-white px-10 sm:px-14 lg:px-16 py-7 sm:py-9 lg:py-10 min-h-[250px] sm:min-h-[285px] flex items-center cursor-pointer focus:outline-none`}
           >
             {/* Subtle Ambient Radial Glow */}
             <div
@@ -112,7 +123,7 @@ export function FeaturedCarousel() {
             />
 
             <div className="relative z-10 w-full flex flex-col-reverse sm:flex-row items-center justify-between gap-6 sm:gap-10">
-              {/* Left Column: Title, Short Explanation, CTA & Privacy Metadata */}
+              {/* Left Column: Title, Short Explanation & CTA */}
               <div className="flex-1 text-center sm:text-left space-y-3 sm:space-y-4 max-w-xl">
                 <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
                   <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-white/20 backdrop-blur-sm border border-white/25 text-white">
@@ -132,33 +143,20 @@ export function FeaturedCarousel() {
                 </p>
 
                 <div className="pt-1 flex flex-wrap items-center justify-center sm:justify-start gap-3">
-                  <Link
-                    href={`/tools/${slide.tool.id}`}
-                    tabIndex={idx === activeIndex ? 0 : -1}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold bg-white text-slate-900 hover:bg-white/90 shadow-lg shadow-black/20 transition-all hover:scale-[1.02] active:scale-[0.99]"
-                  >
+                  <span className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold bg-white text-slate-900 group-hover/slide:bg-white/90 shadow-lg shadow-black/20 transition-all group-hover/slide:scale-[1.02] group-active/slide:scale-[0.99]">
                     <span>{slide.ctaLabel}</span>
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
                     </svg>
-                  </Link>
-
-                  <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-black/20 backdrop-blur-sm border border-white/15 text-[11px] font-medium text-white/90">
-                    <span className="inline-flex items-center justify-center px-1.5 py-0.5 rounded bg-white text-slate-900 font-extrabold text-[10px] tracking-tight">
-                      LOCAL
-                    </span>
-                    <span>{slide.highlightNote}</span>
-                  </div>
+                  </span>
                 </div>
               </div>
 
               {/* Right Column: Microsoft Store-style Squircle App Icon Showcase */}
               <div className="shrink-0 flex items-center justify-center sm:pr-4">
-                <Link
-                  href={`/tools/${slide.tool.id}`}
-                  tabIndex={-1}
+                <div
                   aria-hidden="true"
-                  className={`group relative w-24 h-24 sm:w-36 sm:h-36 lg:w-44 lg:h-44 rounded-[1.75rem] sm:rounded-[2.4rem] bg-gradient-to-br ${slide.iconBgClass} p-6 sm:p-9 shadow-2xl shadow-black/35 ring-1 ring-white/35 flex items-center justify-center transition-transform duration-300 hover:scale-105`}
+                  className={`relative w-24 h-24 sm:w-36 sm:h-36 lg:w-44 lg:h-44 rounded-[1.75rem] sm:rounded-[2.4rem] bg-gradient-to-br ${slide.iconBgClass} p-6 sm:p-9 shadow-2xl shadow-black/35 ring-1 ring-white/35 flex items-center justify-center transition-transform duration-300 group-hover/slide:scale-105`}
                 >
                   <div className="absolute inset-0 rounded-[inherit] bg-gradient-to-t from-black/15 via-transparent to-white/25 pointer-events-none" />
                   <svg
@@ -169,21 +167,21 @@ export function FeaturedCarousel() {
                     viewBox="0 0 24 24"
                     dangerouslySetInnerHTML={{ __html: slide.tool.icon }}
                   />
-                </Link>
+                </div>
               </div>
             </div>
-          </div>
+          </Link>
         ))}
       </div>
 
-      {/* Left / Right Circular Arrow Controls */}
+      {/* Left / Right Circular Arrow Controls (visible on carousel hover or focus) */}
       {slideCount > 1 && (
         <>
           <button
             type="button"
             onClick={goPrev}
             aria-label="Previous featured tool"
-            className="absolute left-2.5 sm:left-3.5 top-1/2 -translate-y-1/2 z-20 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-slate-950/45 hover:bg-slate-950/75 text-white backdrop-blur-md border border-white/20 flex items-center justify-center transition-all hover:scale-105 cursor-pointer"
+            className="absolute left-2.5 sm:left-3.5 top-1/2 -translate-y-1/2 z-20 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-slate-950/50 hover:bg-slate-950/80 text-white backdrop-blur-md border border-white/25 flex items-center justify-center opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto transition-all duration-200 hover:scale-105 cursor-pointer"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
@@ -194,7 +192,7 @@ export function FeaturedCarousel() {
             type="button"
             onClick={goNext}
             aria-label="Next featured tool"
-            className="absolute right-2.5 sm:right-3.5 top-1/2 -translate-y-1/2 z-20 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-slate-950/45 hover:bg-slate-950/75 text-white backdrop-blur-md border border-white/20 flex items-center justify-center transition-all hover:scale-105 cursor-pointer"
+            className="absolute right-2.5 sm:right-3.5 top-1/2 -translate-y-1/2 z-20 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-slate-950/50 hover:bg-slate-950/80 text-white backdrop-blur-md border border-white/25 flex items-center justify-center opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto transition-all duration-200 hover:scale-105 cursor-pointer"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />

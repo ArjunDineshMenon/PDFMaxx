@@ -7,7 +7,6 @@ export interface FeaturedSlide {
   headline: string;
   summary: string;
   ctaLabel: string;
-  highlightNote: string;
   gradientClass: string;
   iconBgClass: string;
 }
@@ -31,7 +30,6 @@ export const FEATURED_SLIDES: FeaturedSlide[] = [
     headline: 'Merge PDF',
     summary: 'Combine multiple PDFs, Word docs, or images into one cleanly ordered document in seconds.',
     ctaLabel: 'Merge Files',
-    highlightNote: 'Offline • Drag & Drop Reordering',
     gradientClass: 'from-[#881337] via-[#be123c] to-[#e11d48]',
     iconBgClass: 'from-rose-400 to-rose-600',
   },
@@ -41,7 +39,6 @@ export const FEATURED_SLIDES: FeaturedSlide[] = [
     headline: 'Edit PDF (Visual Studio)',
     summary: 'Click existing text to edit in place, insert images, draw freehand ink, highlight, and add shapes.',
     ctaLabel: 'Open Studio',
-    highlightNote: 'Canva-Style • Zero Watermarks',
     gradientClass: 'from-[#4c1d95] via-[#5b21b6] to-[#7c3aed]',
     iconBgClass: 'from-violet-400 to-violet-600',
   },
@@ -51,7 +48,6 @@ export const FEATURED_SLIDES: FeaturedSlide[] = [
     headline: 'Compress PDF',
     summary: 'Dramatically reduce oversized PDFs for fast sharing and uploads without losing readability.',
     ctaLabel: 'Compress Now',
-    highlightNote: 'Smart Quality Optimization',
     gradientClass: 'from-[#14532d] via-[#15803d] to-[#16a34a]',
     iconBgClass: 'from-emerald-400 to-green-600',
   },
@@ -61,7 +57,6 @@ export const FEATURED_SLIDES: FeaturedSlide[] = [
     headline: 'PDF to Word',
     summary: 'Convert PDF pages into editable Word (.docx) documents while keeping text and layout intact.',
     ctaLabel: 'Convert to Word',
-    highlightNote: '100% Client-Side • Private',
     gradientClass: 'from-[#1e3a8a] via-[#1d4ed8] to-[#2563eb]',
     iconBgClass: 'from-sky-400 to-blue-600',
   },
@@ -71,7 +66,6 @@ export const FEATURED_SLIDES: FeaturedSlide[] = [
     headline: 'Word to PDF',
     summary: 'Turn DOC and DOCX documents into clean, universal, print-ready PDF files in one click.',
     ctaLabel: 'Convert to PDF',
-    highlightNote: 'Fast Local Formatting',
     gradientClass: 'from-[#172554] via-[#1e40af] to-[#3b82f6]',
     iconBgClass: 'from-blue-400 to-indigo-600',
   },
@@ -81,9 +75,44 @@ export const FEATURED_SLIDES: FeaturedSlide[] = [
     headline: 'PowerPoint to PDF',
     summary: 'Convert PPT and PPTX slide decks into crisp, shareable PDF documents ready for any device.',
     ctaLabel: 'Convert Slides',
-    highlightNote: 'Preserves Slide Structure',
     gradientClass: 'from-[#7c2d12] via-[#c2410c] to-[#ea580c]',
     iconBgClass: 'from-amber-400 to-orange-600',
+  },
+  {
+    toolId: 'split-pdf',
+    badge: 'Essential Tool',
+    headline: 'Split PDF',
+    summary: 'Extract specific pages or break large multi-page PDFs into separate, ready-to-share files.',
+    ctaLabel: 'Split Pages',
+    gradientClass: 'from-[#9a3412] via-[#ea580c] to-[#f97316]',
+    iconBgClass: 'from-orange-400 to-amber-600',
+  },
+  {
+    toolId: 'sign-pdf',
+    badge: 'E-Signature',
+    headline: 'Sign PDF',
+    summary: 'Draw, type, or upload your signature and place it anywhere on contracts and forms in seconds.',
+    ctaLabel: 'Sign Document',
+    gradientClass: 'from-[#312e81] via-[#4338ca] to-[#4f46e5]',
+    iconBgClass: 'from-indigo-400 to-indigo-600',
+  },
+  {
+    toolId: 'ocr-pdf',
+    badge: 'Smart Scan',
+    headline: 'OCR PDF',
+    summary: 'Turn scanned PDFs and document photos into searchable, selectable, copy-ready text offline.',
+    ctaLabel: 'Run OCR',
+    gradientClass: 'from-[#064e3b] via-[#047857] to-[#10b981]',
+    iconBgClass: 'from-teal-400 to-emerald-600',
+  },
+  {
+    toolId: 'ai-summarizer',
+    badge: 'AI & Smart',
+    headline: 'AI Summarizer',
+    summary: 'Instantly extract clear bullet-point summaries and key takeaways from lengthy PDFs locally.',
+    ctaLabel: 'Summarize PDF',
+    gradientClass: 'from-[#701a75] via-[#a21caf] to-[#d946ef]',
+    iconBgClass: 'from-fuchsia-400 to-purple-600',
   },
 ];
 

@@ -1,0 +1,18 @@
+[package]
+name = "pdfmaxx"
+version = "2.0.0"
+description = "PDFMaxx — 33-in-1 Private Client-Side PDF Converter, Editor & AI Suite"
+authors = ["Arjun Dinesh Menon"]
+edition = "2021"
+
+[lib]
+name = "pdfmaxx_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-fs = "2"

@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 import { withBasePath } from '@/lib/libraries';
-import { isNativeMobile } from '@/lib/native-bridge';
+import { isNativeMobile, isTauriDesktop } from '@/lib/native-bridge';
 import { installNetworkMonitor } from '@/lib/network-monitor';
 import { listVaultEntries } from '@/lib/vault';
 import { useAppStore } from '@/store/useAppStore';
@@ -45,8 +45,25 @@ export function ClientBootstrap() {
   }, [theme]);
 
   useEffect(() => {
-    if (isNativeMobile()) return;
-    if (typeof window !== 'undefined' && 'serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
+    if (isNativeMobile() || isTauriDesktop()) return;
+    if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
+
+    // Never cache Next.js dev server chunks/HTML with a Service Worker, and clean up any old dev SW.
+    if (process.env.NODE_ENV !== 'production') {
+      navigator.serviceWorker.getRegistrations().then((regs) => {
+        regs.forEach((reg) => reg.unregister());
+      }).catch(() => {});
+      if ('caches' in window) {
+        caches.keys().then((keys) => {
+          keys.forEach((k) => {
+            if (k.startsWith('pdfmaxx-')) caches.delete(k);
+          });
+        }).catch(() => {});
+      }
+      return;
+    }
+
+    if (window.location.protocol.startsWith('http')) {
       navigator.serviceWorker.register(withBasePath('/sw.js')).catch((err) => {
         console.warn('Service Worker registration skipped:', err);
       });

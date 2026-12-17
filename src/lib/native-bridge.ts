@@ -5,6 +5,15 @@ import { Share } from '@capacitor/share';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 
+/** Return true when running inside the Tauri 2 desktop WebView shell. */
+export function isTauriDesktop(): boolean {
+  try {
+    return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+  } catch {
+    return false;
+  }
+}
+
 export function isNativeMobile(): boolean {
   try {
     return Capacitor.isNativePlatform();
@@ -32,13 +41,43 @@ function uint8ToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
+/** Open a native Tauri Save-As dialog and write output bytes directly to disk. */
+export async function saveOutputFileWithDialog(params: {
+  filename: string;
+  bytes: Uint8Array;
+}): Promise<'saved' | 'cancelled'> {
+  const { filename, bytes } = params;
+  const ext = filename.includes('.') ? filename.split('.').pop()?.toLowerCase() : undefined;
+  const [{ save }, { writeFile }] = await Promise.all([
+    import('@tauri-apps/plugin-dialog'),
+    import('@tauri-apps/plugin-fs'),
+  ]);
+
+  const targetPath = await save({
+    defaultPath: filename,
+    filters: ext ? [{ name: ext.toUpperCase(), extensions: [ext] }] : undefined,
+  });
+
+  if (!targetPath) {
+    return 'cancelled';
+  }
+
+  await writeFile(targetPath, bytes);
+  return 'saved';
+}
+
 export async function shareOutputFile(params: {
   filename: string;
   bytes: Uint8Array;
   mimeType: string;
   title?: string;
-}): Promise<'capacitor' | 'webshare' | 'download'> {
+}): Promise<'tauri' | 'capacitor' | 'webshare' | 'download' | 'cancelled'> {
   const { filename, bytes, mimeType, title = 'PDFMaxx Output' } = params;
+
+  if (isTauriDesktop()) {
+    const result = await saveOutputFileWithDialog({ filename, bytes });
+    return result === 'saved' ? 'tauri' : 'cancelled';
+  }
 
   if (isNativeMobile()) {
     try {

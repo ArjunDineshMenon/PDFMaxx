@@ -16,6 +16,7 @@ import {
   type WorkflowRecipe,
 } from '@/lib/recipes';
 import { generateSampleFilesForTool } from '@/lib/sample-loader';
+import { isTauriDesktop, saveOutputFileWithDialog } from '@/lib/native-bridge';
 import { getToolById } from '@/lib/tools-config';
 import { saveToVault } from '@/lib/vault';
 import { extractSupportedFilesFromZip } from '@/lib/zip-extractor';
@@ -622,6 +623,21 @@ export function RecipeBuilder() {
               <a
                 href={lastOutput.blobUrl}
                 download={lastOutput.filename}
+                onClick={async (e) => {
+                  if (!isTauriDesktop()) return;
+                  e.preventDefault();
+                  try {
+                    const res = await saveOutputFileWithDialog({
+                      filename: lastOutput.filename,
+                      bytes: lastOutput.bytes,
+                    });
+                    if (res === 'saved') {
+                      showToast(`Saved ${lastOutput.filename}!`, '#10B981');
+                    }
+                  } catch (err) {
+                    showToast(`Save failed: ${(err as Error).message}`, '#E11D48');
+                  }
+                }}
                 className="block w-full text-center py-2.5 px-4 rounded-xl font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-colors"
               >
                 Download {lastOutput.filename}

@@ -19,7 +19,9 @@ tsconfig.tsbuildinfo
 Thumbs.db
 .DS_Store
 
-# Mobile build artifacts
+# Mobile & Tauri build artifacts
+src-tauri/target/
+src-tauri/gen/
 android/.gradle/
 android/app/build/
 android/build/
