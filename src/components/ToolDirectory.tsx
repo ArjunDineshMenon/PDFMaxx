@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { FeaturedCarousel } from '@/components/FeaturedCarousel';
 import { getRecommendedTools, matchesToolQuery } from '@/lib/featured-slides';
+import { navigateApp } from '@/lib/native-bridge';
 import { formatBytes, inspectUploadedFile } from '@/lib/pdf-engine';
 import { CATEGORIES, CATEGORY_SUMMARIES, TOOL_MATERIAL_ICONS, TOOLS, type ToolDefinition } from '@/lib/tools-config';
 import { useAppStore } from '@/store/useAppStore';
@@ -102,16 +103,16 @@ export function ToolDirectory() {
 
   const handleOpenToolWithDroppedFile = async (toolId: string) => {
     if (!droppedRawFile) {
-      router.push(`/tools/${toolId}`);
+      navigateApp(`/tools/${toolId}`, router);
       return;
     }
     try {
       const inspected = await inspectUploadedFile(droppedRawFile);
       setFiles([inspected]);
-      router.push(`/tools/${toolId}`);
+      navigateApp(`/tools/${toolId}`, router);
     } catch (err) {
       showToast(`Could not load file: ${(err as Error).message}`, '#C8141C');
-      router.push(`/tools/${toolId}`);
+      navigateApp(`/tools/${toolId}`, router);
     }
   };
 

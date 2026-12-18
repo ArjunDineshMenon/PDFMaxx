@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 import { withBasePath } from '@/lib/libraries';
-import { isNativeMobile, isTauriDesktop } from '@/lib/native-bridge';
+import { isNativeMobile, isTauriDesktop, normalizeStaticPath } from '@/lib/native-bridge';
 import { installNetworkMonitor } from '@/lib/network-monitor';
 import { listVaultEntries } from '@/lib/vault';
 import { useAppStore } from '@/store/useAppStore';
@@ -68,6 +68,34 @@ export function ClientBootstrap() {
         console.warn('Service Worker registration skipped:', err);
       });
     }
+  }, []);
+
+  // In Tauri 2 static export, missing RSC prefetch files fall back to index.html (200 OK),
+  // which stalls Next.js <Link> soft navigation. Route internal clicks via full static HTML navigation.
+  useEffect(() => {
+    if (!isTauriDesktop()) return;
+    const onCaptureClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const anchor = (e.target as HTMLElement | null)?.closest('a[href]') as HTMLAnchorElement | null;
+      if (!anchor) return;
+      if (anchor.hasAttribute('download') || anchor.getAttribute('target') === '_blank') return;
+
+      const rawHref = anchor.getAttribute('href') || '';
+      if (!rawHref || rawHref.startsWith('#') || rawHref.startsWith('mailto:') || rawHref.startsWith('tel:')) return;
+
+      try {
+        const resolved = new URL(rawHref, window.location.origin);
+        if (resolved.origin !== window.location.origin) return;
+        const target = normalizeStaticPath(`${resolved.pathname}${resolved.search}${resolved.hash}`);
+        e.preventDefault();
+        e.stopPropagation();
+        window.location.assign(target);
+      } catch {
+        // Ignore malformed URLs
+      }
+    };
+    document.addEventListener('click', onCaptureClick, true);
+    return () => document.removeEventListener('click', onCaptureClick, true);
   }, []);
 
   return null;

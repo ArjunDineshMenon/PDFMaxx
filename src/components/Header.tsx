@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { PrivacyBadge } from '@/components/PrivacyBadge';
+import { navigateApp } from '@/lib/native-bridge';
 import { useAppStore } from '@/store/useAppStore';
 
 interface BeforeInstallPromptEvent extends Event {
@@ -85,14 +86,14 @@ export function Header() {
     setSearchQuery(val);
     setSelectedCategory('all');
     if (val.trim() && pathname !== '/') {
-      router.push('/');
+      navigateApp('/', router);
     }
   };
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (pathname !== '/') {
-      router.push('/');
+      navigateApp('/', router);
     }
   };
 

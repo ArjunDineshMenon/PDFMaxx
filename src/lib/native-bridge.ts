@@ -14,6 +14,34 @@ export function isTauriDesktop(): boolean {
   }
 }
 
+/** Ensure internal Next.js static-export paths include a trailing slash before query/hash. */
+export function normalizeStaticPath(href: string): string {
+  if (!href.startsWith('/')) return href;
+  const match = href.match(/^([^?#]*)(.*)$/);
+  if (!match) return href;
+  const [, pathname, suffix] = match;
+  if (!pathname || pathname === '/' || pathname.endsWith('/') || /\.[a-z0-9]+$/i.test(pathname)) {
+    return href;
+  }
+  return `${pathname}/${suffix}`;
+}
+
+/** Navigate to an internal app route cleanly in both Web/Next.js and Tauri 2 static WebView. */
+export function navigateApp(path: string, router?: { push: (url: string) => void }): void {
+  const target = normalizeStaticPath(path);
+  if (typeof window !== 'undefined' && isTauriDesktop()) {
+    window.location.assign(target);
+    return;
+  }
+  if (router) {
+    router.push(target);
+    return;
+  }
+  if (typeof window !== 'undefined') {
+    window.location.assign(target);
+  }
+}
+
 export function isNativeMobile(): boolean {
   try {
     return Capacitor.isNativePlatform();

@@ -3,7 +3,7 @@
 import { useCallback, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { isTauriDesktop, saveOutputFileWithDialog, shareOutputFile, triggerLightHaptic } from '@/lib/native-bridge';
+import { isTauriDesktop, navigateApp, saveOutputFileWithDialog, shareOutputFile, triggerLightHaptic } from '@/lib/native-bridge';
 import { formatBytes, inspectUploadedFile } from '@/lib/pdf-engine';
 import { executeToolWorkflow, type ToolRunOptions } from '@/lib/processor';
 import { generateSampleFilesForTool } from '@/lib/sample-loader';
@@ -315,7 +315,7 @@ export function ToolWorkspace({ toolId }: ToolWorkspaceProps) {
           <select
             id="quickToolSelect"
             value={tool.id}
-            onChange={(e) => router.push(`/tools/${e.target.value}`)}
+            onChange={(e) => navigateApp(`/tools/${e.target.value}`, router)}
             className="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-50 dark:bg-gray-800 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-gray-700 focus:outline-none"
           >
             {TOOLS.map((t) => (
