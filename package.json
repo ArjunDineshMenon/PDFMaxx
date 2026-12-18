@@ -16,7 +16,7 @@
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build --no-bundle",
     "tauri:bundle": "tauri build",
-    "mobile:prepare": "npm run build && npx cap sync",
+    "mobile:prepare": "node scripts/build-mobile.mjs && npx cap sync",
     "mobile:sync": "npx cap sync",
     "mobile:android": "npx cap open android",
     "mobile:ios": "npx cap open ios",

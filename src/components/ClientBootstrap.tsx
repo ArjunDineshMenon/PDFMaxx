@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { IS_CAPACITOR_APP } from '@/lib/app-routes';
 import { withBasePath } from '@/lib/libraries';
 import { isNativeMobile, isTauriDesktop, normalizeStaticPath } from '@/lib/native-bridge';
 import { installNetworkMonitor } from '@/lib/network-monitor';
@@ -16,8 +17,7 @@ export function ClientBootstrap() {
     installNetworkMonitor();
     listVaultEntries().then(setVaultEntries).catch(() => {});
 
-    // Launch native mobile (Android/iOS Capacitor) directly into the Document Studio rather than the Desktop landing site.
-    if (typeof window !== 'undefined' && isNativeMobile()) {
+    if (!IS_CAPACITOR_APP && typeof window !== 'undefined' && isNativeMobile()) {
       const p = window.location.pathname;
       if (p === '/' || p === '' || p === '/index.html') {
         window.location.replace(normalizeStaticPath('/app'));

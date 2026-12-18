@@ -2,6 +2,7 @@
 
 import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
+import { STUDIO_HOME_PATH } from '@/lib/app-routes';
 import { formatBytes, inspectUploadedFile } from '@/lib/pdf-engine';
 import type { ToolRunOptions } from '@/lib/processor';
 import {
@@ -249,7 +250,7 @@ export function RecipeBuilder() {
       <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-gray-900 p-4 rounded-2xl border border-slate-200 dark:border-gray-800 shadow-sm">
         <div className="flex items-center gap-3">
           <Link
-            href="/app"
+            href={STUDIO_HOME_PATH}
             className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-gray-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-gray-700 transition-colors"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">

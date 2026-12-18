@@ -4,7 +4,8 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { PrivacyBadge } from '@/components/PrivacyBadge';
-import { navigateApp } from '@/lib/native-bridge';
+import { IS_WEBSITE_ONLY, STUDIO_HOME_PATH } from '@/lib/app-routes';
+import { navigateApp, normalizeStaticPath } from '@/lib/native-bridge';
 import { useAppStore } from '@/store/useAppStore';
 
 interface BeforeInstallPromptEvent extends Event {
@@ -23,8 +24,9 @@ function getIsIosInstallable(): boolean {
   return isIos && !isStandalone;
 }
 
-const isWebsiteOnly = process.env.NEXT_PUBLIC_WEBSITE_ONLY === 'true';
-const homeHref = isWebsiteOnly ? '/' : '/app';
+const isWebsiteOnly = IS_WEBSITE_ONLY;
+const homeHref = STUDIO_HOME_PATH;
+const normalizedHomePath = normalizeStaticPath(homeHref);
 
 export function Header() {
   const router = useRouter();
@@ -88,15 +90,15 @@ export function Header() {
   const handleSearchChange = (val: string) => {
     setSearchQuery(val);
     setSelectedCategory('all');
-    if (val.trim() && pathname !== '/app' && pathname !== '/app/') {
-      navigateApp('/app', router);
+    if (val.trim() && normalizeStaticPath(pathname || '/') !== normalizedHomePath) {
+      navigateApp(homeHref, router);
     }
   };
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (pathname !== '/app' && pathname !== '/app/') {
-      navigateApp('/app', router);
+    if (normalizeStaticPath(pathname || '/') !== normalizedHomePath) {
+      navigateApp(homeHref, router);
     }
   };
 

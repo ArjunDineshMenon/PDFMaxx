@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { STUDIO_HOME_PATH } from '@/lib/app-routes';
 
 export const metadata: Metadata = {
   title: 'Terms of Service — PDFMaxx',
@@ -11,7 +12,7 @@ export default function TermsOfServicePage() {
     <article className="max-w-3xl mx-auto space-y-8">
       <div className="flex items-center justify-between gap-4">
         <Link
-          href={process.env.NEXT_PUBLIC_WEBSITE_ONLY === 'true' ? '/' : '/app'}
+          href={STUDIO_HOME_PATH}
           className="pressable inline-flex items-center gap-1.5 font-label text-sm font-semibold text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-brand-red dark:hover:text-dark-primary-accent"
         >
           <span className="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>

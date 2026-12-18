@@ -1,6 +1,7 @@
 import type { NextConfig } from 'next';
 
 const isGhPages = process.env.GITHUB_PAGES === 'true';
+const isCapacitorApp = process.env.CAPACITOR_APP === 'true';
 const basePath = isGhPages ? '/PDFMaxx' : '';
 
 const nextConfig: NextConfig = {
@@ -14,6 +15,7 @@ const nextConfig: NextConfig = {
   env: {
     NEXT_PUBLIC_BASE_PATH: basePath,
     NEXT_PUBLIC_WEBSITE_ONLY: isGhPages ? 'true' : 'false',
+    NEXT_PUBLIC_CAPACITOR_APP: isCapacitorApp ? 'true' : 'false',
   },
   turbopack: {
     resolveAlias: {

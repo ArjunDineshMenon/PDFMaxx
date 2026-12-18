@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { STUDIO_HOME_PATH } from '@/lib/app-routes';
 import {
   downloadOrSaveOutputFile,
   isNativeMobile,
@@ -273,7 +274,7 @@ export function ToolWorkspace({ toolId }: ToolWorkspaceProps) {
     setFiles([newFile]);
     setLastOutput(null);
     showToast(`Queued ${lastOutput.filename} — pick your next tool!`, '#6366F1');
-    navigateApp('/app', router);
+    navigateApp(STUDIO_HOME_PATH, router);
   };
 
   const totalPages = files.reduce((acc, f) => acc + (f.pageCount || 1), 0);
@@ -284,7 +285,7 @@ export function ToolWorkspace({ toolId }: ToolWorkspaceProps) {
       <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-gray-900 p-4 rounded-2xl border border-slate-200 dark:border-gray-800 shadow-sm">
         <div className="flex flex-wrap items-center gap-3 min-w-0 flex-1">
           <Link
-            href="/app"
+            href={STUDIO_HOME_PATH}
             className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-gray-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-gray-700 transition-colors shrink-0"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">

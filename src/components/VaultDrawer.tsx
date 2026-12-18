@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { STUDIO_HOME_PATH } from '@/lib/app-routes';
 import { downloadOrSaveOutputFile, navigateApp } from '@/lib/native-bridge';
 import { formatBytes, inspectUploadedFile } from '@/lib/pdf-engine';
 import { deleteVaultEntry, getVaultEntry } from '@/lib/vault';
@@ -107,7 +108,7 @@ export function VaultDrawer() {
       setLastOutput(null);
       setVaultOpen(false);
       showToast(`Loaded ${loaded.entry.filename} into queue — pick a tool!`, '#6366F1');
-      navigateApp('/app', router);
+      navigateApp(STUDIO_HOME_PATH, router);
     } finally {
       setBusyId(null);
     }
