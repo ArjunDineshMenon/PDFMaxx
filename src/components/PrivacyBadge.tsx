@@ -116,7 +116,12 @@ export function PrivacyBadge() {
           </div>
 
           <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300 bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-900/50 rounded-xl p-2.5">
-            All PDF, Office, OCR, and image engines run inside Web Workers &amp; WebAssembly in your browser. Your documents never touch a remote server.
+            All PDF, Office, OCR, and image engines run inside Web Workers &amp; WebAssembly in your device. Your documents never touch a remote server.
+            {networkStats.updateCheckRequests > 0 && (
+              <span className="block mt-1 font-mono text-[10px] text-emerald-700 dark:text-emerald-300">
+                • {networkStats.updateCheckRequests} read-only release update check{networkStats.updateCheckRequests === 1 ? '' : 's'} (0 B document data sent)
+              </span>
+            )}
           </p>
         </div>
       )}

@@ -14,7 +14,13 @@ describe('network-monitor & local data hygiene', () => {
 
   it('tracks local vs external network events and wipes all local state safely', async () => {
     useAppStore.setState({
-      networkStats: { bytesUploaded: 0, externalRequests: 0, localRequests: 0, filesProcessedLocally: 0 },
+      networkStats: {
+        bytesUploaded: 0,
+        externalRequests: 0,
+        localRequests: 0,
+        filesProcessedLocally: 0,
+        updateCheckRequests: 0,
+      },
       lastOutput: {
         blobUrl: 'blob:http://localhost/fake-123',
         bytes: new Uint8Array([1, 2, 3]),
@@ -49,11 +55,13 @@ describe('network-monitor & local data hygiene', () => {
 
     const s = useAppStore.getState();
     s.recordNetworkEvent({ isLocal: true, uploadedBytes: 0, url: '/workers/pdf.worker.min.mjs' });
+    s.recordNetworkEvent({ isLocal: false, isUpdateCheck: true, uploadedBytes: 0, url: '/releases/latest/download/version.json' });
     s.recordNetworkEvent({ isLocal: false, uploadedBytes: 256, url: '/api/external' });
     s.incrementFilesProcessedLocally(2);
 
     const afterTelemetry = useAppStore.getState().networkStats;
     expect(afterTelemetry.localRequests).toBe(1);
+    expect(afterTelemetry.updateCheckRequests).toBe(1);
     expect(afterTelemetry.externalRequests).toBe(1);
     expect(afterTelemetry.bytesUploaded).toBe(256);
     expect(afterTelemetry.filesProcessedLocally).toBe(2);

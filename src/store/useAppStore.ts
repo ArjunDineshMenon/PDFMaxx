@@ -96,6 +96,18 @@ export interface NetworkStats {
   externalRequests: number;
   localRequests: number;
   filesProcessedLocally: number;
+  updateCheckRequests: number;
+}
+
+export interface AvailableAppUpdate {
+  source: 'tauri' | 'manifest';
+  currentVersion: string;
+  latestVersion: string;
+  notes: string;
+  releasedAt?: string;
+  windowsUrl?: string;
+  androidUrl?: string;
+  tauriUpdate?: unknown;
 }
 
 interface AppStoreState {
@@ -113,6 +125,8 @@ interface AppStoreState {
   networkStats: NetworkStats;
   vaultEntries: VaultEntryMeta[];
   vaultOpen: boolean;
+  availableUpdate: AvailableAppUpdate | null;
+  updateModalOpen: boolean;
 
   setTheme: (theme: 'light' | 'dark') => void;
   toggleTheme: () => void;
@@ -141,10 +155,12 @@ interface AppStoreState {
   closeViewer: () => void;
   openEditor: (file: UploadedFileItem, page?: number) => void;
   closeEditor: () => void;
-  recordNetworkEvent: (evt: { isLocal: boolean; uploadedBytes: number; url?: string }) => void;
+  recordNetworkEvent: (evt: { isLocal: boolean; uploadedBytes: number; url?: string; isUpdateCheck?: boolean }) => void;
   incrementFilesProcessedLocally: (count?: number) => void;
   setVaultEntries: (entries: VaultEntryMeta[]) => void;
   setVaultOpen: (open: boolean) => void;
+  setAvailableUpdate: (update: AvailableAppUpdate | null) => void;
+  setUpdateModalOpen: (open: boolean) => void;
   wipeAllLocalData: () => Promise<void>;
 }
 
@@ -176,9 +192,11 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
   toast: { visible: false, message: '', color: '#10B981' },
   viewerModal: { isOpen: false, file: null, page: 1, mode: 'render' },
   editorModal: { isOpen: false, file: null, page: 1 },
-  networkStats: { bytesUploaded: 0, externalRequests: 0, localRequests: 0, filesProcessedLocally: 0 },
+  networkStats: { bytesUploaded: 0, externalRequests: 0, localRequests: 0, filesProcessedLocally: 0, updateCheckRequests: 0 },
   vaultEntries: [],
   vaultOpen: false,
+  availableUpdate: null,
+  updateModalOpen: false,
 
   setTheme: (theme) => set({ theme }),
   toggleTheme: () => {
@@ -354,13 +372,14 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
 
   closeEditor: () => set((s) => ({ editorModal: { ...s.editorModal, isOpen: false } })),
 
-  recordNetworkEvent: ({ isLocal, uploadedBytes }) =>
+  recordNetworkEvent: ({ isLocal, uploadedBytes, isUpdateCheck }) =>
     set((s) => ({
       networkStats: {
         ...s.networkStats,
         bytesUploaded: s.networkStats.bytesUploaded + uploadedBytes,
-        externalRequests: s.networkStats.externalRequests + (isLocal ? 0 : 1),
+        externalRequests: s.networkStats.externalRequests + (!isLocal && !isUpdateCheck ? 1 : 0),
         localRequests: s.networkStats.localRequests + (isLocal ? 1 : 0),
+        updateCheckRequests: s.networkStats.updateCheckRequests + (isUpdateCheck ? 1 : 0),
       },
     })),
 
@@ -374,6 +393,8 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
 
   setVaultEntries: (vaultEntries) => set({ vaultEntries }),
   setVaultOpen: (vaultOpen) => set({ vaultOpen }),
+  setAvailableUpdate: (availableUpdate) => set({ availableUpdate }),
+  setUpdateModalOpen: (updateModalOpen) => set({ updateModalOpen }),
 
   wipeAllLocalData: async () => {
     await clearVault();

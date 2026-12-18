@@ -5,6 +5,7 @@ import { ClientBootstrap } from '@/components/ClientBootstrap';
 import { OmniViewerModal } from '@/components/OmniViewerModal';
 import { PdfEditorModal } from '@/components/PdfEditorModal';
 import { ToastBanner } from '@/components/ToastBanner';
+import { UpdateModal } from '@/components/UpdateModal';
 import { VaultDrawer } from '@/components/VaultDrawer';
 import './globals.css';
 
@@ -69,6 +70,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <OmniViewerModal />
         <PdfEditorModal />
         <VaultDrawer />
+        <UpdateModal />
         <ToastBanner />
       </body>
     </html>

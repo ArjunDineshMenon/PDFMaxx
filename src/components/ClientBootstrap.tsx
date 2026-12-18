@@ -5,6 +5,7 @@ import { IS_CAPACITOR_APP } from '@/lib/app-routes';
 import { withBasePath } from '@/lib/libraries';
 import { isNativeMobile, isTauriDesktop, normalizeStaticPath } from '@/lib/native-bridge';
 import { installNetworkMonitor } from '@/lib/network-monitor';
+import { checkForAppUpdate } from '@/lib/updater';
 import { listVaultEntries } from '@/lib/vault';
 import { useAppStore } from '@/store/useAppStore';
 
@@ -12,6 +13,8 @@ export function ClientBootstrap() {
   const theme = useAppStore((s) => s.theme);
   const setTheme = useAppStore((s) => s.setTheme);
   const setVaultEntries = useAppStore((s) => s.setVaultEntries);
+  const setAvailableUpdate = useAppStore((s) => s.setAvailableUpdate);
+  const setUpdateModalOpen = useAppStore((s) => s.setUpdateModalOpen);
 
   useEffect(() => {
     installNetworkMonitor();
@@ -23,7 +26,19 @@ export function ClientBootstrap() {
         window.location.replace(normalizeStaticPath('/app'));
       }
     }
-  }, [setVaultEntries]);
+
+    // Check tagged releases automatically on startup inside installed Desktop & Android builds.
+    if (isTauriDesktop() || isNativeMobile()) {
+      checkForAppUpdate()
+        .then((update) => {
+          if (update) {
+            setAvailableUpdate(update);
+            setUpdateModalOpen(true);
+          }
+        })
+        .catch(() => {});
+    }
+  }, [setVaultEntries, setAvailableUpdate, setUpdateModalOpen]);
 
   useEffect(() => {
     try {
