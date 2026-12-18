@@ -1,41 +1,87 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
-@theme {
-  --font-sans: var(--font-inter), system-ui, -apple-system, sans-serif;
-  --font-mono: var(--font-jetbrains-mono), monospace;
+@font-face {
+  font-family: 'Material Symbols Outlined';
+  font-style: normal;
+  font-weight: 100 700;
+  font-display: block;
+  src: url('/fonts/material-symbols-outlined.woff2') format('woff2');
 }
 
-/* PDFMaxx — Theme Variables, Dark/White Mode & Card Styles */
+@theme {
+  --font-display: var(--font-bricolage), system-ui, sans-serif;
+  --font-headline: var(--font-bricolage), system-ui, sans-serif;
+  --font-title: var(--font-bricolage), system-ui, sans-serif;
+  --font-body: var(--font-commissioner), system-ui, -apple-system, sans-serif;
+  --font-label: var(--font-commissioner), system-ui, -apple-system, sans-serif;
+  --font-sans: var(--font-commissioner), system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-redhat-mono), monospace;
+
+  --color-brand-red: #C8141C;
+  --color-ink: #141217;
+  --color-pure-white: #FFFFFF;
+  --color-primary-10: #410002;
+  --color-primary-90: #FFDAD6;
+  --color-primary-95: #FFEDEA;
+
+  --color-light-primary: #C8141C;
+  --color-light-on-primary: #FFFFFF;
+  --color-light-primary-container: #FFEDEA;
+  --color-light-on-primary-container: #410002;
+  --color-light-surface: #FFFFFF;
+  --color-light-surface-container-low: #F5EFF6;
+  --color-light-surface-container: #E7E0E8;
+  --color-light-surface-container-high: #CAC5CC;
+  --color-light-on-surface: #141217;
+  --color-light-on-surface-variant: #49464B;
+  --color-light-outline: #7A767C;
+  --color-light-outline-variant: #CAC5CC;
+
+  --color-dark-primary: #C8141C;
+  --color-dark-on-primary: #FFFFFF;
+  --color-dark-primary-accent: #FF897E;
+  --color-dark-primary-container: #410002;
+  --color-dark-on-primary-container: #FFDAD6;
+  --color-dark-surface: #141217;
+  --color-dark-surface-container-low: #1D1B20;
+  --color-dark-surface-container: #322F35;
+  --color-dark-surface-container-high: #49464B;
+  --color-dark-on-surface: #FFFFFF;
+  --color-dark-on-surface-variant: #CAC5CC;
+  --color-dark-outline: #948F96;
+  --color-dark-outline-variant: #49464B;
+}
+
 :root {
   --sat: env(safe-area-inset-top, 0px);
   --sab: env(safe-area-inset-bottom, 0px);
   --sal: env(safe-area-inset-left, 0px);
   --sar: env(safe-area-inset-right, 0px);
-  --bg-page: #F8FAFC;
+  --bg-page: #FFFFFF;
   --bg-surface: #FFFFFF;
-  --bg-elevated: #F1F5F9;
-  --text-primary: #0F172A;
-  --text-secondary: #475569;
-  --border-color: #E2E8F0;
-  --tool-accent: #E11D48;
-  --tool-tint: rgba(225, 29, 72, 0.1);
+  --bg-elevated: #F5EFF6;
+  --text-primary: #141217;
+  --text-secondary: #49464B;
+  --border-color: #CAC5CC;
+  --tool-accent: #C8141C;
+  --tool-tint: rgba(200, 20, 28, 0.1);
 }
 
 html.dark {
-  --bg-page: #090D16;
-  --bg-surface: #111827;
-  --bg-elevated: #1E293B;
-  --text-primary: #F8FAFC;
-  --text-secondary: #94A3B8;
-  --border-color: #1F2937;
+  --bg-page: #141217;
+  --bg-surface: #1D1B20;
+  --bg-elevated: #322F35;
+  --text-primary: #FFFFFF;
+  --text-secondary: #CAC5CC;
+  --border-color: #49464B;
 }
 
 body {
-  font-family: var(--font-sans);
+  font-family: var(--font-body);
   background-color: var(--bg-page);
   color: var(--text-primary);
-  transition: background-color 0.22s ease, color 0.22s ease;
+  transition: background-color 0.2s ease, color 0.2s ease;
   overflow-x: hidden;
   padding-left: var(--sal);
   padding-right: var(--sar);
@@ -48,34 +94,216 @@ header.app-header {
   padding-top: var(--sat);
 }
 
-.tool-card {
-  position: relative;
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+.material-symbols-outlined {
+  font-family: 'Material Symbols Outlined';
+  font-weight: normal;
+  font-style: normal;
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1 !important;
+  letter-spacing: normal;
+  text-transform: none;
+  box-sizing: content-box;
+  overflow: hidden;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  vertical-align: middle;
+  -webkit-font-smoothing: antialiased;
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
 }
 
-.tool-card:hover {
-  transform: translateY(-4px);
-  border-color: var(--card-color) !important;
-  box-shadow: 0 14px 28px -8px var(--card-shadow);
+/* Spotlight Carousel */
+.carousel-track {
+  will-change: transform;
+  transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.tool-card::before {
+.carousel-track.is-dragging {
+  transition: none;
+}
+
+.carousel-slide-content {
+  transition: opacity 320ms ease-out, transform 380ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.carousel-slide[aria-hidden="true"] .carousel-slide-content {
+  opacity: 0.45;
+  transform: translateX(16px);
+}
+
+.carousel-slide[aria-hidden="false"] .carousel-slide-content {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.carousel-illustration {
+  transition: transform 220ms ease-out, opacity 320ms ease-out;
+  transform: translate3d(var(--px, 0px), var(--py, 0px), 0) scale(var(--ps, 1));
+}
+
+@keyframes slideProgress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+.carousel-progress-fill {
+  transform-origin: left center;
+  animation: slideProgress 6000ms linear forwards;
+}
+
+.carousel-paused .carousel-progress-fill {
+  animation-play-state: paused;
+}
+
+@keyframes animEditPulse {
+  0%, 100% { transform: translateY(0) scale(1); opacity: 0.9; }
+  50% { transform: translateY(-4px) scale(1.04); opacity: 1; }
+}
+
+@keyframes animMergeLeft {
+  0%, 100% { transform: translateX(-6px) rotate(-3deg); opacity: 0.85; }
+  50% { transform: translateX(2px) rotate(0deg); opacity: 1; }
+}
+
+@keyframes animMergeRight {
+  0%, 100% { transform: translateX(6px) rotate(3deg); opacity: 0.85; }
+  50% { transform: translateX(-2px) rotate(0deg); opacity: 1; }
+}
+
+@keyframes animCompressIn {
+  0%, 100% { transform: scale(1); opacity: 0.92; }
+  50% { transform: scale(0.86); opacity: 1; }
+}
+
+@keyframes animSignStroke {
+  0%, 100% { transform: translate(0, 0) rotate(-4deg); opacity: 0.9; }
+  50% { transform: translate(6px, -4px) rotate(4deg); opacity: 1; }
+}
+
+@keyframes animConvertFlip {
+  0%, 100% { transform: translateX(0); opacity: 0.85; }
+  50% { transform: translateX(6px); opacity: 1; }
+}
+
+@keyframes animAiSpark {
+  0%, 100% { transform: scale(0.95) rotate(0deg); opacity: 0.8; }
+  50% { transform: scale(1.08) rotate(8deg); opacity: 1; }
+}
+
+.anim-edit { animation: animEditPulse 2.4s ease-in-out infinite; }
+.anim-merge-l { animation: animMergeLeft 2.4s ease-in-out infinite; }
+.anim-merge-r { animation: animMergeRight 2.4s ease-in-out infinite; }
+.anim-compress { animation: animCompressIn 2.2s ease-in-out infinite; }
+.anim-sign { animation: animSignStroke 2.2s ease-in-out infinite; }
+.anim-convert { animation: animConvertFlip 2s ease-in-out infinite; }
+.anim-ai { animation: animAiSpark 2.4s ease-in-out infinite; }
+
+/* Tool Dropzone */
+.tool-dropzone {
+  background-color: #C8141C;
+  transition: transform 180ms ease-out, opacity 180ms ease-out;
+}
+
+.tool-dropzone::after {
   content: '';
   position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 4px;
-  background: var(--card-color);
-  border-top-left-radius: 0.95rem;
-  border-top-right-radius: 0.95rem;
-  opacity: 0.9;
-  transition: height 0.2s ease, opacity 0.2s ease;
+  inset: 6px;
+  border-radius: 12px;
+  border: 2px dashed rgba(255, 255, 255, 0.38);
+  pointer-events: none;
 }
 
-.tool-card:hover::before {
-  height: 6px;
-  opacity: 1;
+/* Search Focus Expand */
+.search-expand {
+  transition: transform 180ms ease-out, border-color 150ms ease-out;
+  transform-origin: center;
+}
+
+.search-expand:focus-within {
+  transform: scaleX(1.02);
+}
+
+/* Quick Action Buttons */
+.quick-action-btn {
+  position: relative;
+  overflow: hidden;
+  transition: transform 160ms ease-out, border-color 150ms ease-out;
+}
+
+.quick-action-btn::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background-color: #C8141C;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 180ms ease-out;
+}
+
+.quick-action-btn:hover,
+.quick-action-btn:focus-visible {
+  transform: translateY(-3px);
+}
+
+.quick-action-btn:hover::after,
+.quick-action-btn:focus-visible::after {
+  transform: scaleX(1);
+}
+
+.quick-action-btn:hover .qa-icon,
+.quick-action-btn:focus-visible .qa-icon {
+  animation: iconWiggle 220ms ease-out;
+}
+
+@keyframes iconWiggle {
+  0% { transform: rotate(0deg); }
+  35% { transform: rotate(-10deg); }
+  70% { transform: rotate(10deg); }
+  100% { transform: rotate(0deg); }
+}
+
+/* Tool Cards */
+.tool-card-interactive {
+  transition: transform 180ms ease-out, box-shadow 180ms ease-out, border-color 150ms ease-out;
+}
+
+.tool-card-interactive:hover,
+.tool-card-interactive:focus-visible {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 24px -10px rgba(20, 18, 23, 0.14);
+}
+
+.dark .tool-card-interactive:hover,
+.dark .tool-card-interactive:focus-visible {
+  box-shadow: 0 12px 24px -10px rgba(0, 0, 0, 0.55);
+}
+
+.pressable:active,
+.quick-action-btn:active,
+.tool-card-interactive:active {
+  transform: scale(0.97);
+}
+
+@keyframes stampPop {
+  0% { opacity: 0; transform: scale(1.26) rotate(-3deg); }
+  70% { opacity: 1; transform: scale(0.97) rotate(-1deg); }
+  100% { opacity: 1; transform: scale(1) rotate(-1deg); }
+}
+
+.stamp-badge {
+  animation: stampPop 220ms cubic-bezier(0.2, 0, 0, 1) forwards;
+}
+
+@media (hover: none) {
+  .tool-card-interactive .tool-desc-wrap {
+    opacity: 1;
+    max-height: 6rem;
+  }
 }
 
 .custom-scrollbar::-webkit-scrollbar {
@@ -97,21 +325,6 @@ header.app-header {
   cursor: crosshair;
 }
 
-@keyframes pulseGlow {
-  0%, 100% {
-    opacity: 0.85;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.04);
-  }
-}
-
-.badge-new {
-  animation: pulseGlow 2.4s infinite ease-in-out;
-}
-
 .invert-filter {
   filter: invert(1) hue-rotate(180deg);
 }
@@ -120,11 +333,11 @@ header.app-header {
   background-color: #525659;
 }
 
-html.dark #omniViewportStage {
-  background-color: #1e1e1e;
-}
-
-#omniSlideCanvas {
-  transform-origin: top center;
-  box-shadow: 0 12px 48px -8px rgba(0, 0, 0, 0.45);
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

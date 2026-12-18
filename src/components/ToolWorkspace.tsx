@@ -293,17 +293,17 @@ export function ToolWorkspace({ toolId }: ToolWorkspaceProps) {
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-lg font-extrabold text-slate-900 dark:text-white">{tool.title}</h1>
+                <h1 className="font-display text-xl sm:text-2xl font-extrabold text-light-on-surface dark:text-dark-on-surface">{tool.title}</h1>
                 {tool.isNew && (
-                  <span className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full bg-emerald-500 text-white">
-                    New!
+                  <span className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full bg-brand-red text-pure-white">
+                    New
                   </span>
                 )}
-                <span className="px-2.5 py-0.5 text-[11px] font-semibold rounded-full bg-slate-100 dark:bg-gray-800 text-slate-600 dark:text-slate-300">
-                  {tool.category}
+                <span className="px-2.5 py-0.5 text-[11px] font-mono font-semibold rounded-full bg-light-surface-container-low dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  0 B uploaded · {tool.category}
                 </span>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400">{tool.desc}</p>
+              <p className="text-xs sm:text-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{tool.desc}</p>
             </div>
           </div>
         </div>
@@ -382,10 +382,8 @@ export function ToolWorkspace({ toolId }: ToolWorkspaceProps) {
                   handleUploadedFileList(e.dataTransfer.files);
                 }
               }}
-              className={`relative border-2 border-dashed rounded-2xl p-6 text-center transition-all cursor-pointer ${
-                isDragging
-                  ? 'border-rose-500 bg-rose-50/40 dark:bg-rose-950/20'
-                  : 'border-slate-300 dark:border-gray-700 hover:border-slate-400 dark:hover:border-gray-500 bg-slate-50/70 dark:bg-gray-800/40'
+              className={`tool-dropzone relative rounded-2xl px-6 py-9 text-center text-pure-white transition-all cursor-pointer ${
+                isDragging ? 'scale-[1.01] opacity-95' : 'hover:opacity-95'
               }`}
             >
               <input
@@ -399,21 +397,16 @@ export function ToolWorkspace({ toolId }: ToolWorkspaceProps) {
                 }}
                 className="hidden"
               />
-              <div className="space-y-2.5">
-                <div
-                  className="w-12 h-12 rounded-2xl mx-auto flex items-center justify-center text-white shadow-md"
-                  style={{ backgroundColor: tool.color }}
-                >
-                  <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-                  </svg>
+              <div className="relative z-10 space-y-3">
+                <div className="w-12 h-12 rounded-xl mx-auto flex items-center justify-center bg-pure-white/15 border border-pure-white/25 text-pure-white">
+                  <span className="material-symbols-outlined text-[28px]" aria-hidden="true">upload_file</span>
                 </div>
                 <div>
-                  <p className="text-sm font-bold text-slate-800 dark:text-slate-100">
-                    Click to choose files <span className="font-normal text-slate-500 dark:text-slate-400">or drag &amp; drop here</span>
+                  <p className="font-display text-lg sm:text-xl font-extrabold uppercase tracking-tight text-pure-white">
+                    {files.length > 0 ? 'Add more files or drop a .zip' : 'Drop your file here'}
                   </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    Processed 100% locally in your browser — drop files or a .zip archive
+                  <p className="text-xs sm:text-sm text-pure-white/90 mt-0.5">
+                    It never leaves your device. Click to browse or drop files here.
                   </p>
                 </div>
               </div>
@@ -744,9 +737,14 @@ export function ToolWorkspace({ toolId }: ToolWorkspaceProps) {
                     </p>
                   </div>
                 </div>
-                <span className="px-2.5 py-1 rounded-md text-xs font-mono font-bold bg-emerald-600 text-white uppercase">
-                  {lastOutput.ext}
-                </span>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="stamp-badge hidden sm:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-sm border-2 border-brand-red bg-pure-white dark:bg-dark-surface text-brand-red font-mono text-[11px] font-bold uppercase">
+                    Done · 0 B uploaded
+                  </span>
+                  <span className="px-2.5 py-1 rounded-md text-xs font-mono font-bold bg-emerald-600 text-white uppercase">
+                    {lastOutput.ext}
+                  </span>
+                </div>
               </div>
 
               {lastOutput.dataUrl && (

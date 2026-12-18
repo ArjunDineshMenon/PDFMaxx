@@ -9,6 +9,7 @@ export interface ToolDefinition {
   multiple: boolean;
   isNew: boolean;
   icon: string;
+  materialIcon?: string;
 }
 
 export interface CategoryDefinition {
@@ -425,6 +426,52 @@ export const CATEGORIES: CategoryDefinition[] = [
   { id: 'PDF Security', label: 'PDF Security' },
   { id: 'AI & Smart', label: 'AI & Smart Tools (New!)' },
 ];
+
+export const CATEGORY_SUMMARIES: Record<string, string> = {
+  Organize: 'Merge, split, rotate, and reorder document pages.',
+  Optimize: 'Shrink file size, repair structure, and run OCR.',
+  'Convert to PDF': 'Turn Office docs, images, and HTML into clean PDFs.',
+  'Convert from PDF': 'Export PDFs into editable Word, slides, sheets, or images.',
+  'Edit & Annotate': 'Edit text, stamp watermarks, number pages, and crop.',
+  'PDF Security': 'Sign, encrypt, unlock, compare, and redact.',
+  'AI & Smart': 'Fill forms, summarize, translate, and inspect any file.',
+};
+
+export const TOOL_MATERIAL_ICONS: Record<string, string> = {
+  'merge-pdf': 'call_merge',
+  'split-pdf': 'content_cut',
+  'compress-pdf': 'compress',
+  'compress-image': 'photo_size_select_small',
+  'pdf-to-word': 'article',
+  'pdf-to-powerpoint': 'co_present',
+  'pdf-to-excel': 'grid_on',
+  'word-to-pdf': 'description',
+  'powerpoint-to-pdf': 'slideshow',
+  'excel-to-pdf': 'table_chart',
+  'edit-pdf': 'edit_document',
+  'pdf-to-jpg': 'collections',
+  'jpg-to-pdf': 'image',
+  'sign-pdf': 'draw',
+  watermark: 'branding_watermark',
+  'rotate-pdf': 'rotate_right',
+  'html-to-pdf': 'code',
+  'unlock-pdf': 'lock_open',
+  'protect-pdf': 'lock',
+  'organize-pdf': 'grid_view',
+  'pdf-to-pdfa': 'inventory_2',
+  'repair-pdf': 'build',
+  'page-numbers': 'format_list_numbered',
+  'scan-to-pdf': 'photo_camera',
+  'ocr-pdf': 'document_scanner',
+  'compare-pdf': 'compare',
+  'redact-pdf': 'visibility_off',
+  'crop-pdf': 'crop',
+  'pdf-forms': 'check_box',
+  'ai-summarizer': 'summarize',
+  'translate-pdf': 'translate',
+  'pdf-to-markdown': 'markdown',
+  'universal-file-viewer': 'visibility',
+};
 
 export function getToolById(id: string): ToolDefinition | undefined {
   return TOOLS.find((t) => t.id === id);

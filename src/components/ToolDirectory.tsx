@@ -1,133 +1,175 @@
 'use client';
 
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { FeaturedCarousel } from '@/components/FeaturedCarousel';
 import { getRecommendedTools, matchesToolQuery } from '@/lib/featured-slides';
-import { CATEGORIES, TOOLS } from '@/lib/tools-config';
+import { formatBytes, inspectUploadedFile } from '@/lib/pdf-engine';
+import { CATEGORIES, CATEGORY_SUMMARIES, TOOL_MATERIAL_ICONS, TOOLS, type ToolDefinition } from '@/lib/tools-config';
 import { useAppStore } from '@/store/useAppStore';
 
+const QUICK_ACTIONS = [
+  { id: 'edit-pdf', label: 'Edit', icon: 'edit_document' },
+  { id: 'merge-pdf', label: 'Merge', icon: 'call_merge' },
+  { id: 'compress-pdf', label: 'Compress', icon: 'compress' },
+  { id: 'sign-pdf', label: 'Sign', icon: 'draw' },
+  { id: 'pdf-to-word', label: 'Convert', icon: 'swap_horiz' },
+  { id: 'ocr-pdf', label: 'OCR', icon: 'document_scanner' },
+] as const;
+
+function isCompatibleWithFile(tool: ToolDefinition, filename: string): boolean {
+  if (!filename || tool.accept === '*/*') return true;
+  const dot = filename.lastIndexOf('.');
+  if (dot === -1) return true;
+  const ext = filename.slice(dot).toLowerCase();
+  return tool.accept
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .includes(ext);
+}
+
+function gridClassForCount(count: number): string {
+  if (count === 1) return 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3';
+  if (count === 2) return 'grid-cols-2';
+  if (count === 3) return 'grid-cols-2 lg:grid-cols-3';
+  return 'grid-cols-2 lg:grid-cols-4';
+}
+
 export function ToolDirectory() {
+  const router = useRouter();
   const searchQuery = useAppStore((s) => s.searchQuery);
   const selectedCategory = useAppStore((s) => s.selectedCategory);
   const setSearchQuery = useAppStore((s) => s.setSearchQuery);
   const setSelectedCategory = useAppStore((s) => s.setSelectedCategory);
-  const searchInputRef = useRef<HTMLInputElement>(null);
+  const setFiles = useAppStore((s) => s.setFiles);
+  const showToast = useAppStore((s) => s.showToast);
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      const activeTag = document.activeElement?.tagName;
-      if (
-        e.key === '/' &&
-        document.activeElement !== searchInputRef.current &&
-        !['INPUT', 'TEXTAREA', 'SELECT'].includes(activeTag || '')
-      ) {
-        e.preventDefault();
-        searchInputRef.current?.focus();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  const [droppedRawFile, setDroppedRawFile] = useState<File | null>(null);
 
   const trimmedQuery = searchQuery.trim();
   const isSearching = trimmedQuery.length > 0;
+
+  // Global drag-and-drop on home directory
+  useEffect(() => {
+    const onDragOver = (e: DragEvent) => {
+      e.preventDefault();
+    };
+    const onDrop = (e: DragEvent) => {
+      const f = e.dataTransfer?.files?.[0];
+      if (!f) return;
+      e.preventDefault();
+      setDroppedRawFile(f);
+    };
+    document.addEventListener('dragover', onDragOver);
+    document.addEventListener('drop', onDrop);
+    return () => {
+      document.removeEventListener('dragover', onDragOver);
+      document.removeEventListener('drop', onDrop);
+    };
+  }, []);
 
   const recommendedTools = useMemo(() => {
     if (!isSearching) return [];
     return getRecommendedTools(trimmedQuery, 4);
   }, [isSearching, trimmedQuery]);
 
+  const compatibleTools = useMemo(() => {
+    if (!droppedRawFile) return [];
+    return TOOLS.filter((t) => isCompatibleWithFile(t, droppedRawFile.name)).slice(0, 8);
+  }, [droppedRawFile]);
+
   const filteredTools = useMemo(() => {
     return TOOLS.filter((t) => {
       const matchesCat = selectedCategory === 'all' || t.category === selectedCategory;
       if (!matchesCat) return false;
+      if (droppedRawFile && !isCompatibleWithFile(t, droppedRawFile.name)) return false;
       return matchesToolQuery(t, trimmedQuery);
     });
-  }, [trimmedQuery, selectedCategory]);
+  }, [trimmedQuery, selectedCategory, droppedRawFile]);
+
+  const categoryGroups = useMemo(() => {
+    const cats = CATEGORIES.filter((c) => c.id !== 'all');
+    return cats
+      .map((c) => ({
+        id: c.id,
+        label: c.label,
+        copy: CATEGORY_SUMMARIES[c.id] || '',
+        tools: filteredTools.filter((t) => t.category === c.id),
+      }))
+      .filter((g) => g.tools.length > 0);
+  }, [filteredTools]);
+
+  const handleOpenToolWithDroppedFile = async (toolId: string) => {
+    if (!droppedRawFile) {
+      router.push(`/tools/${toolId}`);
+      return;
+    }
+    try {
+      const inspected = await inspectUploadedFile(droppedRawFile);
+      setFiles([inspected]);
+      router.push(`/tools/${toolId}`);
+    } catch (err) {
+      showToast(`Could not load file: ${(err as Error).message}`, '#C8141C');
+      router.push(`/tools/${toolId}`);
+    }
+  };
 
   return (
-    <section className="space-y-6">
-      {/* 1. Topmost Search Bar */}
-      <div className="max-w-3xl mx-auto">
-        <div className="relative flex items-center bg-white dark:bg-gray-900 rounded-2xl border-2 border-slate-200 dark:border-gray-700 focus-within:border-rose-500 dark:focus-within:border-rose-500 shadow-lg shadow-slate-200/50 dark:shadow-black/40 transition-all">
-          <div className="pl-4 pr-2 text-slate-400 dark:text-slate-500 pointer-events-none">
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
-          </div>
-          <input
-            ref={searchInputRef}
-            id="toolSearchInput"
-            type="text"
-            autoComplete="off"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search any PDF tool or task (e.g., PDF to Word, PowerPoint, Merge, Compress, Edit...)"
-            className="w-full py-3.5 pr-24 bg-transparent text-sm sm:text-base text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none"
-          />
-          <div className="absolute right-3 flex items-center gap-1.5">
-            {isSearching && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchQuery('');
-                  searchInputRef.current?.focus();
-                }}
-                className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-gray-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-gray-700 transition-colors"
-              >
-                Clear
-              </button>
-            )}
-            <kbd className="hidden sm:inline-block px-2 py-1 text-[11px] font-mono font-semibold text-slate-400 dark:text-slate-500 bg-slate-100 dark:bg-gray-800 rounded-md border border-slate-200 dark:border-gray-700">
-              /
-            </kbd>
-          </div>
-        </div>
-      </div>
-
-      {/* 2. Conditional Spotlight Carousel (hidden while searching) OR Live Recommendations */}
+    <section className="space-y-8 sm:space-y-12">
+      {/* 1. Hero: Spotlight Carousel + 6 Quick Actions (hidden while typing in header search) */}
       {!isSearching ? (
-        <>
+        <div className="space-y-4 sm:space-y-6">
           <FeaturedCarousel />
 
-          <div className="text-center max-w-3xl mx-auto space-y-3 pt-1">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-semibold bg-white dark:bg-gray-800/90 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-gray-700 shadow-sm">
-              <span className="flex h-2 w-2 rounded-full bg-emerald-500" />
-              <span>Every PDF &amp; File Utility You Need — Color-Coded &amp; Instant</span>
-            </div>
-
-            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight">
-              Every tool you need to work with{' '}
-              <span className="bg-gradient-to-r from-rose-600 via-orange-500 to-violet-600 bg-clip-text text-transparent">
-                PDFs &amp; Documents
-              </span>
-            </h1>
-
-            <p className="text-sm text-slate-600 dark:text-slate-400 max-w-2xl mx-auto">
-              Merge, split, compress, convert, edit, sign, OCR, redact, fill forms, summarize with AI, translate, or
-              convert to Markdown.
-            </p>
+          {/* Six Primary Quick Actions */}
+          <div aria-label="Primary actions" className="grid grid-cols-3 md:grid-cols-6 gap-2 sm:gap-4">
+            {QUICK_ACTIONS.map((qa) => (
+              <Link
+                key={qa.id}
+                href={`/tools/${qa.id}`}
+                className="quick-action-btn group flex items-center justify-center gap-1.5 sm:gap-2 py-3 px-2 sm:px-4 rounded-xl bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant hover:border-brand-red dark:hover:border-dark-primary-accent"
+              >
+                <span
+                  className="qa-icon material-symbols-outlined text-[18px] sm:text-[20px] text-light-on-surface dark:text-dark-on-surface group-hover:text-brand-red dark:group-hover:text-dark-primary-accent"
+                  aria-hidden="true"
+                >
+                  {qa.icon}
+                </span>
+                <span className="font-label text-xs sm:text-sm font-semibold text-light-on-surface dark:text-dark-on-surface">
+                  {qa.label}
+                </span>
+              </Link>
+            ))}
           </div>
-        </>
+
+          <div className="text-center">
+            <a
+              href="#all-tools"
+              className="inline-flex items-center gap-1 font-label text-xs sm:text-sm font-semibold text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-brand-red dark:hover:text-dark-primary-accent rounded-sm px-2 py-1"
+            >
+              <span>All {TOOLS.length} tools</span>
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_downward</span>
+            </a>
+          </div>
+        </div>
       ) : (
+        /* Search Recommendations Strip */
         <div
           aria-label="Recommended tools for your search"
-          className="rounded-2xl bg-white dark:bg-gray-900 border border-slate-200 dark:border-gray-800 p-4 sm:p-5 shadow-sm space-y-3"
+          className="rounded-2xl bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-4 sm:p-5 space-y-3"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-rose-500/15 text-rose-600 dark:text-rose-400">
-                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2.4" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
-                </svg>
+              <span className="material-symbols-outlined text-[20px] text-brand-red dark:text-dark-primary-accent" aria-hidden="true">
+                auto_awesome
               </span>
-              <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+              <h2 className="font-headline text-sm sm:text-base font-bold text-light-on-surface dark:text-dark-on-surface">
                 Recommended for &ldquo;{trimmedQuery}&rdquo;
               </h2>
             </div>
-            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-              Click a recommendation to launch immediately
+            <span className="text-xs font-mono text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Click to open immediately
             </span>
           </div>
 
@@ -136,40 +178,23 @@ export function ToolDirectory() {
               <Link
                 key={tool.id}
                 href={`/tools/${tool.id}`}
-                className="group flex items-center gap-3 p-3 rounded-xl border border-slate-200 dark:border-gray-800 bg-slate-50/70 dark:bg-gray-800/50 hover:bg-white dark:hover:bg-gray-800 hover:border-slate-300 dark:hover:border-gray-600 hover:shadow-md transition-all"
+                className="tool-card-interactive group flex items-center gap-3 p-3 rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant hover:border-brand-red dark:hover:border-dark-primary-accent"
               >
-                <div
-                  className="w-10 h-10 rounded-xl shrink-0 flex items-center justify-center transition-transform group-hover:scale-105"
-                  style={{
-                    backgroundColor: tool.badgeBg,
-                    color: tool.color,
-                    border: `1px solid ${tool.color}33`,
-                  }}
-                >
-                  <svg
-                    className="w-5 h-5"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    viewBox="0 0 24 24"
-                    dangerouslySetInnerHTML={{ __html: tool.icon }}
-                  />
-                </div>
+                <span className="w-9 h-9 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface group-hover:bg-brand-red group-hover:text-pure-white flex items-center justify-center shrink-0 transition-colors">
+                  <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
+                    {TOOL_MATERIAL_ICONS[tool.id] || 'description'}
+                  </span>
+                </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-1.5">
-                    <span className="font-bold text-sm text-slate-900 dark:text-white truncate">{tool.title}</span>
-                    <svg
-                      className="w-3.5 h-3.5 shrink-0 text-slate-400 group-hover:translate-x-0.5 transition-transform"
-                      style={{ color: tool.color }}
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.5"
-                      viewBox="0 0 24 24"
-                    >
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-                    </svg>
+                    <span className="font-semibold text-sm text-light-on-surface dark:text-dark-on-surface truncate">
+                      {tool.title}
+                    </span>
+                    <span className="material-symbols-outlined text-[16px] text-brand-red dark:text-dark-primary-accent shrink-0" aria-hidden="true">
+                      arrow_forward
+                    </span>
                   </div>
-                  <p className="text-[11px] font-medium truncate" style={{ color: tool.color }}>
+                  <p className="text-[11px] font-mono text-brand-red dark:text-dark-primary-accent truncate">
                     {reason}
                   </p>
                 </div>
@@ -179,134 +204,189 @@ export function ToolDirectory() {
         </div>
       )}
 
-      {/* 3. Category Filter Chips */}
-      <div className="flex flex-wrap items-center justify-center gap-2">
-        {CATEGORIES.map((cat) => {
-          const active = selectedCategory === cat.id;
-          return (
-            <button
-              key={cat.id}
-              type="button"
-              onClick={() => setSelectedCategory(cat.id)}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
-                active
-                  ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm scale-[1.02]'
-                  : 'bg-white dark:bg-gray-800/90 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-gray-700 hover:border-slate-400'
-              }`}
-            >
-              {cat.label}
-            </button>
-          );
-        })}
-        <Link
-          href="/recipes"
-          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm hover:opacity-95 transition-opacity"
+      {/* 2. Dropped File Quick Chooser ("What do you want to do with this?") */}
+      {droppedRawFile && (
+        <section
+          aria-label="Choose a tool for your dropped file"
+          className="p-4 sm:p-6 rounded-2xl bg-light-surface-container-low dark:bg-dark-surface-container-low border-2 border-brand-red space-y-4"
         >
-          <span>⚡</span>
-          <span>Workflow Recipes Builder</span>
-        </Link>
-      </div>
-
-      {/* 4. Tool Cards Grid */}
-      {filteredTools.length === 0 ? (
-        <div className="text-center py-14 px-4 rounded-3xl bg-white dark:bg-gray-900 border border-slate-200 dark:border-gray-800 max-w-xl mx-auto space-y-3">
-          <div className="w-12 h-12 rounded-2xl bg-rose-50 dark:bg-rose-950/60 text-rose-500 flex items-center justify-center mx-auto">
-            <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-          </div>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-white">No matching tools found</h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            Try searching for keywords like{' '}
-            <span className="font-semibold">
-              compress, image, merge, split, word, powerpoint, sign, watermark, ocr, crop, forms, summarize, translate
-            </span>
-            , or <span className="font-semibold">markdown</span>, or pick one of the popular tools above.
-          </p>
-          <button
-            type="button"
-            onClick={() => {
-              setSearchQuery('');
-              setSelectedCategory('all');
-            }}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-rose-600 text-white hover:bg-rose-700 transition-colors"
-          >
-            Show All {TOOLS.length} Tools
-          </button>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5">
-          {filteredTools.map((tool) => (
-            <Link
-              key={tool.id}
-              href={`/tools/${tool.id}`}
-              style={
-                {
-                  '--card-color': tool.color,
-                  '--card-shadow': tool.badgeBg,
-                } as React.CSSProperties
-              }
-              className="tool-card group text-left bg-white dark:bg-gray-900 rounded-2xl p-5 border border-slate-200/90 dark:border-gray-800 flex flex-col justify-between gap-4 focus:outline-none focus:ring-2 focus:ring-offset-2"
+          <div className="flex items-start justify-between gap-3">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="px-2.5 py-0.5 rounded-full bg-brand-red text-pure-white font-mono text-xs font-semibold">
+                  0 B uploaded
+                </span>
+                <span className="font-mono text-xs text-light-on-surface dark:text-dark-on-surface font-semibold">
+                  {droppedRawFile.name} ({formatBytes(droppedRawFile.size)})
+                </span>
+              </div>
+              <h2 className="font-headline text-xl sm:text-2xl font-bold text-light-on-surface dark:text-dark-on-surface">
+                What do you want to do with this?
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => setDroppedRawFile(null)}
+              aria-label="Clear dropped file"
+              className="pressable p-1.5 rounded text-light-on-surface-variant hover:text-light-on-surface dark:text-dark-on-surface-variant dark:hover:text-dark-on-surface"
             >
-              <div className="space-y-3.5 w-full">
-                <div className="flex items-start justify-between gap-2">
-                  <div
-                    className="w-12 h-12 rounded-2xl flex items-center justify-center transition-transform group-hover:scale-110 shadow-sm"
-                    style={{
-                      backgroundColor: tool.badgeBg,
-                      color: tool.color,
-                      border: `1px solid ${tool.color}33`,
-                    }}
-                  >
-                    <svg
-                      className="w-6 h-6"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      viewBox="0 0 24 24"
-                      dangerouslySetInnerHTML={{ __html: tool.icon }}
-                    />
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    {tool.isNew && (
-                      <span className="badge-new px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500 text-white shadow-sm">
-                        New!
-                      </span>
-                    )}
-                    <span
-                      className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wide"
-                      style={{ backgroundColor: tool.badgeBg, color: tool.color }}
-                    >
-                      {tool.category}
-                    </span>
-                  </div>
-                </div>
-
-                <div>
-                  <h2 className="font-bold text-base text-slate-900 dark:text-white group-hover:opacity-90 transition-colors">
-                    {tool.title}
-                  </h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-3 leading-relaxed">
-                    {tool.desc}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-gray-800/80 w-full text-xs font-semibold">
-                <span className="text-[11px] font-mono text-slate-400 dark:text-slate-500 truncate max-w-[140px]">
-                  {tool.accept}
+              <span className="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {compatibleTools.map((tool) => (
+              <button
+                key={tool.id}
+                type="button"
+                onClick={() => handleOpenToolWithDroppedFile(tool.id)}
+                className="pressable inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant hover:border-brand-red text-light-on-surface dark:text-dark-on-surface font-label text-xs sm:text-sm font-semibold"
+              >
+                <span className="material-symbols-outlined text-[18px] text-brand-red dark:text-dark-primary-accent" aria-hidden="true">
+                  {TOOL_MATERIAL_ICONS[tool.id] || 'description'}
                 </span>
-                <span className="inline-flex items-center gap-1 transition-transform group-hover:translate-x-1" style={{ color: tool.color }}>
-                  <span>Open tool</span>
-                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-                  </svg>
-                </span>
-              </div>
-            </Link>
-          ))}
-        </div>
+                <span>{tool.title}</span>
+              </button>
+            ))}
+          </div>
+        </section>
       )}
+
+      {/* 3. All 33 Tools Grouped by Category */}
+      <section id="all-tools" aria-labelledby="allToolsHeading" className="space-y-6 sm:space-y-8">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-light-outline-variant dark:border-dark-outline-variant pb-4">
+          <div>
+            <h2
+              id="allToolsHeading"
+              className="font-headline text-2xl sm:text-3xl font-bold text-light-on-surface dark:text-dark-on-surface"
+            >
+              {droppedRawFile
+                ? `Compatible tools for ${droppedRawFile.name}`
+                : isSearching
+                  ? 'Search results'
+                  : `All ${TOOLS.length} tools`}
+            </h2>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {CATEGORIES.map((cat) => {
+              const active = selectedCategory === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setSelectedCategory(cat.id)}
+                  className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
+                    active
+                      ? 'bg-brand-red text-pure-white'
+                      : 'bg-light-surface-container-low dark:bg-dark-surface-container-low text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface'
+                  }`}
+                >
+                  {cat.id === 'all' ? 'All' : cat.id}
+                </button>
+              );
+            })}
+            <span className="ml-2 font-mono text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              {filteredTools.length} {filteredTools.length === 1 ? 'tool' : 'tools'}
+            </span>
+          </div>
+        </div>
+
+        {filteredTools.length === 0 ? (
+          <div className="py-12 px-6 rounded-2xl border border-light-outline-variant dark:border-dark-outline-variant text-center space-y-4">
+            <p className="font-title text-lg font-bold text-light-on-surface dark:text-dark-on-surface">
+              No matching tools
+            </p>
+            <p className="font-body text-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Clear your search or dropped file filter to view all {TOOLS.length} tools.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                setSelectedCategory('all');
+                setDroppedRawFile(null);
+              }}
+              className="pressable inline-flex items-center px-4 py-2 rounded-lg bg-brand-red text-pure-white font-label text-sm font-semibold"
+            >
+              Show all tools
+            </button>
+          </div>
+        ) : (
+          <div className="space-y-8 sm:space-y-10">
+            {categoryGroups.map((group) => (
+              <section key={group.id} className="space-y-3 sm:space-y-4">
+                <div className="flex items-start gap-2.5 sm:gap-3">
+                  <span className="w-1 h-5 sm:h-6 mt-0.5 rounded-full bg-brand-red shrink-0" aria-hidden="true" />
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h3 className="font-headline text-lg sm:text-2xl font-bold text-light-on-surface dark:text-dark-on-surface">
+                        {group.id}
+                      </h3>
+                      <span className="font-mono text-xs text-brand-red dark:text-dark-primary-accent font-semibold">
+                        {group.tools.length}
+                      </span>
+                    </div>
+                    <p className="font-body text-xs sm:text-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                      {group.copy}
+                    </p>
+                  </div>
+                </div>
+
+                <div className={`grid ${gridClassForCount(group.tools.length)} gap-2.5 sm:gap-4 items-stretch`}>
+                  {group.tools.map((tool) => {
+                    const matIcon = TOOL_MATERIAL_ICONS[tool.id] || 'description';
+                    return (
+                      <Link
+                        key={tool.id}
+                        href={`/tools/${tool.id}`}
+                        onClick={(e) => {
+                          if (droppedRawFile) {
+                            e.preventDefault();
+                            handleOpenToolWithDroppedFile(tool.id);
+                          }
+                        }}
+                        className="tool-card-interactive group relative flex flex-col justify-between p-3.5 sm:p-4 rounded-xl bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant hover:border-brand-red dark:hover:border-dark-primary-accent focus-visible:outline-none focus-visible:border-brand-red focus-visible:ring-2 focus-visible:ring-brand-red min-h-[84px] sm:min-h-[96px]"
+                      >
+                        <div className="flex items-center gap-2.5 sm:gap-3">
+                          <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface group-hover:bg-brand-red group-hover:text-pure-white group-focus-visible:bg-brand-red group-focus-visible:text-pure-white flex items-center justify-center shrink-0 transition-colors duration-150">
+                            <span className="material-symbols-outlined text-[18px] sm:text-[20px]" aria-hidden="true">
+                              {matIcon}
+                            </span>
+                          </span>
+                          <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                            <h4 className="font-body text-sm sm:text-base font-semibold text-light-on-surface dark:text-dark-on-surface truncate">
+                              {tool.title}
+                            </h4>
+                            {tool.isNew && (
+                              <span
+                                className="w-2 h-2 rounded-full bg-brand-red shrink-0"
+                                title="New tool"
+                                aria-label="New"
+                              />
+                            )}
+                          </div>
+                          <span
+                            className="material-symbols-outlined text-[16px] text-brand-red dark:text-dark-primary-accent opacity-0 -translate-x-2 group-hover:opacity-100 group-hover:translate-x-0 group-focus-visible:opacity-100 group-focus-visible:translate-x-0 transition-[transform,opacity] duration-150 shrink-0 hidden sm:inline-block"
+                            aria-hidden="true"
+                          >
+                            arrow_forward
+                          </span>
+                        </div>
+
+                        <div className="tool-desc-wrap mt-2 opacity-0 max-h-0 overflow-hidden group-hover:opacity-100 group-hover:max-h-24 group-focus-visible:opacity-100 group-focus-visible:max-h-24 transition-opacity duration-150">
+                          <p className="font-body text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant line-clamp-2">
+                            {tool.desc}
+                          </p>
+                        </div>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </section>
+            ))}
+          </div>
+        )}
+      </section>
     </section>
   );
 }
