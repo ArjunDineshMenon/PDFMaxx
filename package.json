@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "node scripts/sync-workers.mjs && next dev",
     "build": "node scripts/sync-workers.mjs && next build",
-    "build:gh": "node scripts/sync-workers.mjs && GITHUB_PAGES=true next build",
+    "build:gh": "node scripts/sync-workers.mjs && GITHUB_PAGES=true next build && node scripts/prune-gh-pages.mjs",
     "build:standalone": "npm run build && python3 desktop/build_standalone.py",
     "build:bundle": "npm run build",
     "lint": "eslint .",

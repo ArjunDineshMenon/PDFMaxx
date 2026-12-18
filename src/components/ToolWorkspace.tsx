@@ -3,7 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { isTauriDesktop, navigateApp, saveOutputFileWithDialog, shareOutputFile, triggerLightHaptic } from '@/lib/native-bridge';
+import {
+  downloadOrSaveOutputFile,
+  isNativeMobile,
+  isTauriDesktop,
+  navigateApp,
+  shareOutputFile,
+  triggerLightHaptic,
+} from '@/lib/native-bridge';
 import { formatBytes, inspectUploadedFile } from '@/lib/pdf-engine';
 import { executeToolWorkflow, type ToolRunOptions } from '@/lib/processor';
 import { generateSampleFilesForTool } from '@/lib/sample-loader';
@@ -193,15 +200,20 @@ export function ToolWorkspace({ toolId }: ToolWorkspaceProps) {
   };
 
   const handleDownloadClick = async (e: React.MouseEvent<HTMLAnchorElement>) => {
-    if (!lastOutput || !isTauriDesktop()) return;
+    if (!lastOutput || (!isTauriDesktop() && !isNativeMobile())) return;
     e.preventDefault();
     try {
-      const res = await saveOutputFileWithDialog({
+      const res = await downloadOrSaveOutputFile({
         filename: lastOutput.filename,
         bytes: lastOutput.bytes,
+        mimeType: lastOutput.mime,
+        blobUrl: lastOutput.blobUrl,
+        title: tool.title,
       });
-      if (res === 'saved') {
+      if (res === 'tauri' || res === 'download') {
         showToast(`Saved ${lastOutput.filename}!`, '#10B981');
+      } else if (res === 'capacitor') {
+        showToast(`Ready to save or share ${lastOutput.filename}`, '#10B981');
       }
     } catch (err) {
       showToast(`Save failed: ${(err as Error).message}`, '#E11D48');
@@ -261,7 +273,7 @@ export function ToolWorkspace({ toolId }: ToolWorkspaceProps) {
     setFiles([newFile]);
     setLastOutput(null);
     showToast(`Queued ${lastOutput.filename} — pick your next tool!`, '#6366F1');
-    router.push('/');
+    navigateApp('/app', router);
   };
 
   const totalPages = files.reduce((acc, f) => acc + (f.pageCount || 1), 0);
@@ -270,10 +282,10 @@ export function ToolWorkspace({ toolId }: ToolWorkspaceProps) {
   return (
     <section className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-gray-900 p-4 rounded-2xl border border-slate-200 dark:border-gray-800 shadow-sm">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3 min-w-0 flex-1">
           <Link
             href="/app"
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-gray-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-gray-700 transition-colors"
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-gray-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-gray-700 transition-colors shrink-0"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
@@ -283,7 +295,7 @@ export function ToolWorkspace({ toolId }: ToolWorkspaceProps) {
 
           <div className="h-6 w-px bg-slate-200 dark:bg-gray-700 hidden sm:block" />
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
             <div
               className="w-10 h-10 rounded-xl flex items-center justify-center text-white font-bold shadow-sm shrink-0"
               style={{ backgroundColor: tool.color }}
@@ -297,7 +309,7 @@ export function ToolWorkspace({ toolId }: ToolWorkspaceProps) {
                 dangerouslySetInnerHTML={{ __html: tool.icon }}
               />
             </div>
-            <div>
+            <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
                 <h1 className="font-display text-xl sm:text-2xl font-extrabold text-light-on-surface dark:text-dark-on-surface">{tool.title}</h1>
                 {tool.isNew && (
@@ -314,15 +326,15 @@ export function ToolWorkspace({ toolId }: ToolWorkspaceProps) {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
-          <label htmlFor="quickToolSelect" className="text-xs font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap">
+        <div className="flex items-center gap-2 w-full sm:w-auto justify-end min-w-0">
+          <label htmlFor="quickToolSelect" className="text-xs font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap shrink-0">
             Switch tool:
           </label>
           <select
             id="quickToolSelect"
             value={tool.id}
             onChange={(e) => navigateApp(`/tools/${e.target.value}`, router)}
-            className="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-50 dark:bg-gray-800 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-gray-700 focus:outline-none"
+            className="min-w-0 flex-1 sm:flex-initial max-w-full sm:max-w-xs px-3 py-2 rounded-xl text-xs font-semibold bg-slate-50 dark:bg-gray-800 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-gray-700 focus:outline-none truncate"
           >
             {TOOLS.map((t) => (
               <option key={t.id} value={t.id}>
@@ -334,13 +346,13 @@ export function ToolWorkspace({ toolId }: ToolWorkspaceProps) {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-7 space-y-5">
-          <div className="bg-white dark:bg-gray-900 rounded-2xl border border-slate-200 dark:border-gray-800 p-5 shadow-sm space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+        <div className="lg:col-span-7 space-y-5 min-w-0">
+          <div className="bg-white dark:bg-gray-900 rounded-2xl border border-slate-200 dark:border-gray-800 p-4 sm:p-5 shadow-sm space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+              <div className="min-w-0 flex-1">
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white flex flex-wrap items-center gap-2">
                   <span>1. Select or Drop Files</span>
-                  <span className="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 dark:bg-gray-800 text-slate-600 dark:text-slate-300">
+                  <span className="max-w-full break-all px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 dark:bg-gray-800 text-slate-600 dark:text-slate-300">
                     {tool.accept}
                   </span>
                 </h2>
@@ -797,7 +809,7 @@ export function ToolWorkspace({ toolId }: ToolWorkspaceProps) {
                   href={lastOutput.blobUrl}
                   download={lastOutput.filename}
                   onClick={handleDownloadClick}
-                  className="flex-1 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm text-center shadow flex items-center justify-center gap-2 transition-colors"
+                  className="w-full sm:w-auto sm:flex-1 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm text-center shadow flex items-center justify-center gap-2 transition-colors"
                 >
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />

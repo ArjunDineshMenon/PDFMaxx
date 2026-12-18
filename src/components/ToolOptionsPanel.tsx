@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { inspectUploadedFile } from '@/lib/pdf-engine';
 import type { ToolRunOptions } from '@/lib/processor';
 import { createSyntheticDocumentImage } from '@/lib/sample-loader';
 import type { ToolDefinition } from '@/lib/tools-config';
@@ -29,6 +30,7 @@ export function ToolOptionsPanel({ tool, options, onChange }: ToolOptionsPanelPr
   const sigCanvasRef = useRef<HTMLCanvasElement>(null);
   const sigDrawingRef = useRef(false);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const cameraFileInputRef = useRef<HTMLInputElement>(null);
   const [cameraActive, setCameraActive] = useState(false);
 
   // Initialize wet-ink signature pad when sign-pdf is active
@@ -132,6 +134,26 @@ export function ToolOptionsPanel({ tool, options, onChange }: ToolOptionsPanelPr
     const scanImg = createSyntheticDocumentImage(`Camera Capture Page #${files.length + 1}`, '#0891B2');
     addFiles([scanImg]);
     showToast('Camera unavailable — added simulated high-res scan page!', tool.color);
+  };
+
+  const captureCameraFrame = async () => {
+    const video = videoRef.current;
+    if (!video || !video.videoWidth || !video.videoHeight) {
+      showToast('Camera stream is still warming up...', '#E11D48');
+      return;
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92));
+    if (!blob) return;
+    const file = new File([blob], `Mobile_Scan_Page_${files.length + 1}.jpg`, { type: 'image/jpeg' });
+    const inspected = await inspectUploadedFile(file);
+    addFiles([inspected]);
+    showToast(`Captured Photo Page #${files.length + 1}!`, '#10B981');
   };
 
   const primary = files[0];
@@ -1121,8 +1143,30 @@ export function ToolOptionsPanel({ tool, options, onChange }: ToolOptionsPanelPr
         <div className="space-y-3 text-xs">
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" onClick={startCameraScanner} className="px-3.5 py-2 rounded-xl font-bold bg-cyan-600 text-white hover:bg-cyan-700">
-              📷 Open Device Camera Scanner
+              📷 Open Live Camera
             </button>
+            <button
+              type="button"
+              onClick={() => cameraFileInputRef.current?.click()}
+              className="px-3.5 py-2 rounded-xl font-bold bg-indigo-600 text-white hover:bg-indigo-700"
+            >
+              📱 Phone Camera Capture
+            </button>
+            <input
+              ref={cameraFileInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="hidden"
+              onChange={async (e) => {
+                const f = e.target.files?.[0];
+                if (!f) return;
+                const inspected = await inspectUploadedFile(f);
+                addFiles([inspected]);
+                showToast(`Added camera photo: ${f.name}`, '#10B981');
+                e.target.value = '';
+              }}
+            />
             <button
               type="button"
               onClick={() => {
@@ -1133,10 +1177,36 @@ export function ToolOptionsPanel({ tool, options, onChange }: ToolOptionsPanelPr
               }}
               className="px-3.5 py-2 rounded-xl font-bold bg-slate-100 dark:bg-gray-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-gray-700"
             >
-              + Simulate Instant Mobile Page Scan
+              + Simulate Scan Page
             </button>
           </div>
-          <video ref={videoRef} autoPlay playsInline className={`${cameraActive ? 'block' : 'hidden'} w-full max-h-48 rounded-xl bg-black`} />
+          {cameraActive && (
+            <div className="space-y-2">
+              <video ref={videoRef} autoPlay playsInline muted className="block w-full max-h-56 rounded-xl bg-black object-cover" />
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={captureCameraFrame}
+                  className="flex-1 py-2.5 px-4 rounded-xl font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm"
+                >
+                  📸 Snap Photo to Queue
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (videoRef.current?.srcObject) {
+                      (videoRef.current.srcObject as MediaStream).getTracks().forEach((t) => t.stop());
+                      videoRef.current.srcObject = null;
+                    }
+                    setCameraActive(false);
+                  }}
+                  className="py-2.5 px-3 rounded-xl font-semibold bg-slate-200 dark:bg-gray-800 text-slate-700 dark:text-slate-200"
+                >
+                  Stop
+                </button>
+              </div>
+            </div>
+          )}
           <div>
             <label className="block font-semibold mb-1">Scan Image Enhancement Filter</label>
             <select

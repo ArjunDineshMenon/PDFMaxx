@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { downloadOrSaveOutputFile, navigateApp } from '@/lib/native-bridge';
 import { formatBytes, inspectUploadedFile } from '@/lib/pdf-engine';
 import { deleteVaultEntry, getVaultEntry } from '@/lib/vault';
 import { useAppStore } from '@/store/useAppStore';
@@ -78,16 +79,20 @@ export function VaultDrawer() {
         showToast('Vault item no longer available.', '#E11D48');
         return;
       }
-      const blob = new Blob([new Uint8Array(entry.bytes)], {
-        type: entry.mime || 'application/octet-stream',
+      const outcome = await downloadOrSaveOutputFile({
+        filename: entry.filename,
+        bytes: new Uint8Array(entry.bytes),
+        mimeType: entry.mime || 'application/octet-stream',
+        title: entry.toolTitle,
       });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = entry.filename;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 4000);
-      showToast(`Downloaded ${entry.filename}`, '#10B981');
+      if (outcome !== 'cancelled') {
+        showToast(
+          outcome === 'capacitor' ? `Ready to save or share ${entry.filename}` : `Downloaded ${entry.filename}`,
+          '#10B981',
+        );
+      }
+    } catch (err) {
+      showToast(`Download failed: ${(err as Error).message}`, '#E11D48');
     } finally {
       setBusyId(null);
     }
@@ -102,7 +107,7 @@ export function VaultDrawer() {
       setLastOutput(null);
       setVaultOpen(false);
       showToast(`Loaded ${loaded.entry.filename} into queue — pick a tool!`, '#6366F1');
-      router.push('/');
+      navigateApp('/app', router);
     } finally {
       setBusyId(null);
     }

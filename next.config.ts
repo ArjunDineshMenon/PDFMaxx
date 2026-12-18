@@ -13,6 +13,7 @@ const nextConfig: NextConfig = {
   assetPrefix: isGhPages ? '/PDFMaxx/' : undefined,
   env: {
     NEXT_PUBLIC_BASE_PATH: basePath,
+    NEXT_PUBLIC_WEBSITE_ONLY: isGhPages ? 'true' : 'false',
   },
   turbopack: {
     resolveAlias: {

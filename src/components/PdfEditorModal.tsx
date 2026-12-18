@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
+import { navigateApp } from '@/lib/native-bridge';
 import { PDFMaxxEditor } from '@/lib/pdf-editor';
 import { executeToolWorkflow } from '@/lib/processor';
 import { getToolById } from '@/lib/tools-config';
@@ -46,7 +47,7 @@ export function PdfEditorModal() {
             .catch(() => {});
           store.showToast('Visual PDF edits exported! Ready to download.', '#7C3AED');
           if (!pathname.includes('/tools/edit-pdf')) {
-            router.push('/tools/edit-pdf');
+            navigateApp('/tools/edit-pdf', router);
           }
         } catch (err) {
           store.showToast(`Export error: ${(err as Error).message}`, '#E11D48');
@@ -64,26 +65,47 @@ export function PdfEditorModal() {
 
   return (
     <div id="pdfEditorModal" className="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-sm hidden flex-col select-none">
-      <header className="bg-white dark:bg-gray-900 border-b border-slate-200 dark:border-gray-800 px-3 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <span className="px-2 py-0.5 rounded-md bg-violet-600 text-white text-[10px] font-bold uppercase tracking-wider shrink-0">
-            PDF Studio
-          </span>
-          <span id="pdfEdFileName" className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white truncate max-w-[160px] sm:max-w-xs">
-            document.pdf
-          </span>
-          <div className="flex items-center gap-1 ml-1">
-            <button id="pdfEdUndoBtn" type="button" className="px-2 py-1 rounded-lg bg-slate-100 dark:bg-gray-800 hover:bg-slate-200 disabled:opacity-40 text-xs font-bold" title="Undo (Ctrl+Z)">
-              ↶
+      <header className="bg-white dark:bg-gray-900 border-b border-slate-200 dark:border-gray-800 px-2.5 sm:px-5 py-2 flex flex-col gap-1.5 shrink-0">
+        <div className="flex items-center justify-between gap-2 min-w-0">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
+            <span className="hidden sm:inline-block px-2 py-0.5 rounded-md bg-violet-600 text-white text-[10px] font-bold uppercase tracking-wider shrink-0">
+              PDF Studio
+            </span>
+            <span id="pdfEdFileName" className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white truncate max-w-[110px] sm:max-w-xs">
+              document.pdf
+            </span>
+            <div className="flex items-center gap-1 ml-0.5 sm:ml-1 shrink-0">
+              <button id="pdfEdUndoBtn" type="button" className="px-2 py-1 rounded-lg bg-slate-100 dark:bg-gray-800 hover:bg-slate-200 disabled:opacity-40 text-xs font-bold" title="Undo (Ctrl+Z)">
+                ↶
+              </button>
+              <button id="pdfEdRedoBtn" type="button" className="px-2 py-1 rounded-lg bg-slate-100 dark:bg-gray-800 hover:bg-slate-200 disabled:opacity-40 text-xs font-bold" title="Redo (Ctrl+Y)">
+                ↷
+              </button>
+              <button id="pdfEdDeleteSelectedBtn" type="button" className="hidden px-2 py-1 rounded-lg bg-rose-100 dark:bg-rose-950/60 text-rose-600 text-xs font-bold hover:bg-rose-200" title="Delete Selected (Del)">
+                🗑<span className="hidden sm:inline"> Delete</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button id="pdfEdSaveStayBtn" type="button" className="px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-gray-800 hover:bg-slate-200 text-slate-700 dark:text-slate-200 text-xs font-bold">
+              <span className="sm:hidden">Save</span>
+              <span className="hidden sm:inline">Save &amp; Close</span>
             </button>
-            <button id="pdfEdRedoBtn" type="button" className="px-2 py-1 rounded-lg bg-slate-100 dark:bg-gray-800 hover:bg-slate-200 disabled:opacity-40 text-xs font-bold" title="Redo (Ctrl+Y)">
-              ↷
+            <button id="pdfEdApplyExportBtn" type="button" className="px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold shadow-md flex items-center gap-1.5">
+              <span className="sm:hidden">Export</span>
+              <span className="hidden sm:inline">Apply &amp; Export PDF</span>
+            </button>
+            <button id="pdfEdCloseBtn" type="button" className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40" title="Close" aria-label="Close Studio">
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M6 18L18 6M6 6l12 12" />
+              </svg>
             </button>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 text-xs">
-          <select id="pdfEdFontFamily" className="px-2 py-1 rounded-lg bg-slate-100 dark:bg-gray-800 border border-slate-200 dark:border-gray-700 text-xs font-medium" title="Font Family">
+        <div className="flex items-center gap-1.5 text-xs overflow-x-auto custom-scrollbar pb-0.5">
+          <select id="pdfEdFontFamily" className="px-2 py-1 rounded-lg bg-slate-100 dark:bg-gray-800 border border-slate-200 dark:border-gray-700 text-xs font-medium shrink-0" title="Font Family">
             <option value="Helvetica">Helvetica / Sans</option>
             <option value="Times">Times / Serif</option>
             <option value="Courier">Courier / Mono</option>
@@ -94,47 +116,30 @@ export function PdfEditorModal() {
             min="6"
             max="72"
             defaultValue={16}
-            className="w-14 px-2 py-1 rounded-lg bg-slate-100 dark:bg-gray-800 border border-slate-200 dark:border-gray-700 text-xs font-mono"
+            className="w-12 sm:w-14 px-2 py-1 rounded-lg bg-slate-100 dark:bg-gray-800 border border-slate-200 dark:border-gray-700 text-xs font-mono shrink-0"
             title="Font Size (pt)"
           />
-          <button id="pdfEdBoldBtn" type="button" className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-gray-800 border border-slate-200 dark:border-gray-700 font-extrabold" title="Bold">
+          <button id="pdfEdBoldBtn" type="button" className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-gray-800 border border-slate-200 dark:border-gray-700 font-extrabold shrink-0" title="Bold">
             B
           </button>
-          <button id="pdfEdItalicBtn" type="button" className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-gray-800 border border-slate-200 dark:border-gray-700 italic font-serif font-bold" title="Italic">
+          <button id="pdfEdItalicBtn" type="button" className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-gray-800 border border-slate-200 dark:border-gray-700 italic font-serif font-bold shrink-0" title="Italic">
             I
           </button>
-          <label className="flex items-center gap-1 px-1.5 py-0.5 rounded-lg bg-slate-100 dark:bg-gray-800 border border-slate-200 dark:border-gray-700 cursor-pointer" title="Text / Stroke Color">
+          <label className="flex items-center gap-1 px-1.5 py-0.5 rounded-lg bg-slate-100 dark:bg-gray-800 border border-slate-200 dark:border-gray-700 cursor-pointer shrink-0" title="Text / Stroke Color">
             <span className="text-[10px] font-semibold text-slate-500">Ink</span>
             <input id="pdfEdColor" type="color" defaultValue="#1E293B" className="w-5 h-5 rounded cursor-pointer bg-transparent border-0 p-0" />
           </label>
-          <label className="flex items-center gap-1 px-1.5 py-0.5 rounded-lg bg-slate-100 dark:bg-gray-800 border border-slate-200 dark:border-gray-700 cursor-pointer" title="Highlight / Fill Color">
+          <label className="flex items-center gap-1 px-1.5 py-0.5 rounded-lg bg-slate-100 dark:bg-gray-800 border border-slate-200 dark:border-gray-700 cursor-pointer shrink-0" title="Highlight / Fill Color">
             <span className="text-[10px] font-semibold text-slate-500">Fill</span>
             <input id="pdfEdFillColor" type="color" defaultValue="#FEF08A" className="w-5 h-5 rounded cursor-pointer bg-transparent border-0 p-0" />
           </label>
-          <select id="pdfEdStrokeWidth" defaultValue="3" className="px-2 py-1 rounded-lg bg-slate-100 dark:bg-gray-800 border border-slate-200 dark:border-gray-700 text-xs font-mono" title="Stroke Thickness">
+          <select id="pdfEdStrokeWidth" defaultValue="3" className="px-2 py-1 rounded-lg bg-slate-100 dark:bg-gray-800 border border-slate-200 dark:border-gray-700 text-xs font-mono shrink-0" title="Stroke Thickness">
             <option value="1">1px</option>
             <option value="2">2px</option>
             <option value="3">3px</option>
             <option value="5">5px</option>
             <option value="8">8px</option>
           </select>
-          <button id="pdfEdDeleteSelectedBtn" type="button" className="hidden px-2.5 py-1 rounded-lg bg-rose-100 dark:bg-rose-950/60 text-rose-600 font-bold hover:bg-rose-200" title="Delete Selected (Del)">
-            🗑 Delete
-          </button>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <button id="pdfEdSaveStayBtn" type="button" className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-gray-800 hover:bg-slate-200 text-slate-700 dark:text-slate-200 text-xs font-bold">
-            Save &amp; Close
-          </button>
-          <button id="pdfEdApplyExportBtn" type="button" className="px-3.5 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold shadow-md flex items-center gap-1.5">
-            <span>Apply &amp; Export PDF</span>
-          </button>
-          <button id="pdfEdCloseBtn" type="button" className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40" title="Close">
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
         </div>
       </header>
 

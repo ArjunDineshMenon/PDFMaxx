@@ -101,38 +101,55 @@ export async function shareOutputFile(params: {
   title?: string;
 }): Promise<'tauri' | 'capacitor' | 'webshare' | 'download' | 'cancelled'> {
   const { filename, bytes, mimeType, title = 'PDFMaxx Output' } = params;
+  const safeFilename = filename.replace(/[\\/:*?"<>|]+/g, '_') || 'output.pdf';
 
   if (isTauriDesktop()) {
-    const result = await saveOutputFileWithDialog({ filename, bytes });
+    const result = await saveOutputFileWithDialog({ filename: safeFilename, bytes });
     return result === 'saved' ? 'tauri' : 'cancelled';
   }
 
   if (isNativeMobile()) {
     try {
       const writeRes = await Filesystem.writeFile({
-        path: filename,
+        path: safeFilename,
         data: uint8ToBase64(bytes),
         directory: Directory.Cache,
       });
       await Share.share({
         title,
-        text: `Processed with PDFMaxx: ${filename}`,
+        text: `Processed with PDFMaxx: ${safeFilename}`,
         url: writeRes.uri,
-        dialogTitle: `Share ${filename}`,
+        dialogTitle: `Save or Share ${safeFilename}`,
       });
       return 'capacitor';
     } catch (err) {
-      console.warn('Capacitor share fallback:', err);
+      if ((err as Error)?.name === 'AbortError' || /cancel/i.test(String((err as Error)?.message || ''))) {
+        return 'cancelled';
+      }
+      console.warn('Capacitor share failed, trying documents save:', err);
+      const docRes = await Filesystem.writeFile({
+        path: `PDFMaxx/${safeFilename}`,
+        data: uint8ToBase64(bytes),
+        directory: Directory.Documents,
+        recursive: true,
+      });
+      await Share.share({
+        title,
+        text: `Saved ${safeFilename}`,
+        url: docRes.uri,
+        dialogTitle: `Open ${safeFilename}`,
+      });
+      return 'capacitor';
     }
   }
 
   if (typeof navigator !== 'undefined' && navigator.share && navigator.canShare) {
     try {
-      const file = new File([bytes.slice()], filename, { type: mimeType });
+      const file = new File([bytes.slice()], safeFilename, { type: mimeType });
       if (navigator.canShare({ files: [file] })) {
         await navigator.share({
           title,
-          text: `Processed with PDFMaxx: ${filename}`,
+          text: `Processed with PDFMaxx: ${safeFilename}`,
           files: [file],
         });
         return 'webshare';
@@ -144,5 +161,39 @@ export async function shareOutputFile(params: {
     }
   }
 
+  return 'download';
+}
+
+/** Download or natively save/share output bytes across Web, Tauri 2 Desktop, and Capacitor Mobile. */
+export async function downloadOrSaveOutputFile(params: {
+  filename: string;
+  bytes: Uint8Array;
+  mimeType: string;
+  blobUrl?: string;
+  title?: string;
+}): Promise<'tauri' | 'capacitor' | 'download' | 'cancelled'> {
+  const { filename, bytes, mimeType, blobUrl, title = 'PDFMaxx Output' } = params;
+
+  if (isTauriDesktop()) {
+    const result = await saveOutputFileWithDialog({ filename, bytes });
+    return result === 'saved' ? 'tauri' : 'cancelled';
+  }
+
+  if (isNativeMobile()) {
+    const res = await shareOutputFile({ filename, bytes, mimeType, title });
+    return res === 'cancelled' ? 'cancelled' : 'capacitor';
+  }
+
+  const ownedUrl = !blobUrl;
+  const href = blobUrl || URL.createObjectURL(new Blob([bytes.slice()], { type: mimeType || 'application/octet-stream' }));
+  const a = document.createElement('a');
+  a.href = href;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  if (ownedUrl) {
+    setTimeout(() => URL.revokeObjectURL(href), 5000);
+  }
   return 'download';
 }

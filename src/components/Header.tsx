@@ -23,6 +23,9 @@ function getIsIosInstallable(): boolean {
   return isIos && !isStandalone;
 }
 
+const isWebsiteOnly = process.env.NEXT_PUBLIC_WEBSITE_ONLY === 'true';
+const homeHref = isWebsiteOnly ? '/' : '/app';
+
 export function Header() {
   const router = useRouter();
   const pathname = usePathname();
@@ -103,10 +106,10 @@ export function Header() {
     <>
       <header className="app-header sticky top-0 z-40 bg-light-surface dark:bg-dark-surface border-b border-light-outline-variant dark:border-dark-outline-variant transition-colors">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2 md:py-0 md:h-16 flex flex-col md:flex-row md:items-center md:justify-between gap-2 md:gap-4">
-          <div className="flex items-center justify-between gap-2 md:gap-4 w-full md:w-auto">
+          <div className="flex items-center justify-between gap-2 md:gap-4 w-full md:w-auto min-w-0">
             {/* Logo */}
             <Link
-              href="/app"
+              href={homeHref}
               onClick={() => {
                 setSelectedCategory('all');
                 setSearchQuery('');
@@ -124,47 +127,55 @@ export function Header() {
             </Link>
 
             {/* Mobile Right Actions */}
-            <nav aria-label="Mobile primary actions" className="flex md:hidden items-center gap-1.5">
-              <Link
-                href="/recipes"
-                className="pressable inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded bg-light-surface text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-container-low dark:text-dark-on-surface dark:border-dark-outline-variant font-label text-xs font-semibold"
-              >
-                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">bolt</span>
-                <span>Recipes</span>
-              </Link>
+            <nav aria-label="Mobile primary actions" className="flex md:hidden items-center gap-1.5 shrink-0 min-w-0">
+              {!isWebsiteOnly && (
+                <>
+                  <Link
+                    href="/recipes"
+                    aria-label="Workflow Recipes"
+                    title="Workflow Recipes"
+                    className="pressable inline-flex items-center justify-center gap-1 px-2 min-[420px]:px-2.5 h-8 rounded bg-light-surface text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-container-low dark:text-dark-on-surface dark:border-dark-outline-variant font-label text-xs font-semibold"
+                  >
+                    <span className="material-symbols-outlined text-[17px]" aria-hidden="true">bolt</span>
+                    <span className="hidden min-[420px]:inline">Recipes</span>
+                  </Link>
 
-              <Link
-                href="/support"
-                aria-label="Support and subscriptions"
-                className="pressable inline-flex items-center justify-center w-8 h-8 rounded bg-light-surface text-brand-red border border-light-outline-variant dark:bg-dark-surface-container-low dark:text-dark-primary-accent dark:border-dark-outline-variant"
-              >
-                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">volunteer_activism</span>
-              </Link>
+                  <Link
+                    href="/support"
+                    aria-label="Support and subscriptions"
+                    title="Support & Subscriptions"
+                    className="pressable inline-flex items-center justify-center w-8 h-8 rounded bg-light-surface text-brand-red border border-light-outline-variant dark:bg-dark-surface-container-low dark:text-dark-primary-accent dark:border-dark-outline-variant"
+                  >
+                    <span className="material-symbols-outlined text-[17px]" aria-hidden="true">volunteer_activism</span>
+                  </Link>
 
-              <button
-                type="button"
-                onClick={() => setVaultOpen(true)}
-                aria-label="Open local file vault"
-                className="pressable inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded bg-light-surface text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-container-low dark:text-dark-on-surface dark:border-dark-outline-variant font-label text-xs font-semibold"
-              >
-                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">folder_open</span>
-                <span>Vault</span>
-                {vaultEntries.length > 0 && (
-                  <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-brand-red text-pure-white">
-                    {vaultEntries.length}
-                  </span>
-                )}
-              </button>
+                  <button
+                    type="button"
+                    onClick={() => setVaultOpen(true)}
+                    aria-label="Open local file vault"
+                    title="Local File Vault"
+                    className="pressable inline-flex items-center justify-center gap-1 px-2 min-[420px]:px-2.5 h-8 rounded bg-light-surface text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-container-low dark:text-dark-on-surface dark:border-dark-outline-variant font-label text-xs font-semibold"
+                  >
+                    <span className="material-symbols-outlined text-[17px]" aria-hidden="true">folder_open</span>
+                    <span className="hidden min-[420px]:inline">Vault</span>
+                    {vaultEntries.length > 0 && (
+                      <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-brand-red text-pure-white">
+                        {vaultEntries.length}
+                      </span>
+                    )}
+                  </button>
 
-              {canInstall && (
-                <button
-                  type="button"
-                  onClick={handleInstallClick}
-                  aria-label="Install PDFMaxx app"
-                  className="pressable inline-flex items-center justify-center w-8 h-8 rounded bg-brand-red text-pure-white"
-                >
-                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">download</span>
-                </button>
+                  {canInstall && (
+                    <button
+                      type="button"
+                      onClick={handleInstallClick}
+                      aria-label="Install PDFMaxx app"
+                      className="pressable inline-flex items-center justify-center w-8 h-8 rounded bg-brand-red text-pure-white"
+                    >
+                      <span className="material-symbols-outlined text-[18px]" aria-hidden="true">download</span>
+                    </button>
+                  )}
+                </>
               )}
 
               <button
@@ -180,95 +191,103 @@ export function Header() {
           </div>
 
           {/* Desktop Centered Searchbar */}
-          <form
-            onSubmit={handleSearchSubmit}
-            role="search"
-            className="hidden md:flex search-expand relative items-center flex-1 max-w-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant focus-within:border-brand-red dark:focus-within:border-dark-primary-accent rounded-xl"
-          >
-            <span
-              className="material-symbols-outlined text-[20px] text-light-on-surface-variant dark:text-dark-on-surface-variant pl-3.5 pointer-events-none"
-              aria-hidden="true"
+          {!isWebsiteOnly && (
+            <form
+              onSubmit={handleSearchSubmit}
+              role="search"
+              className="hidden md:flex search-expand relative items-center flex-1 max-w-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant focus-within:border-brand-red dark:focus-within:border-dark-primary-accent rounded-xl"
             >
-              search
-            </span>
-            <input
-              ref={searchInputRef}
-              id="toolSearchInput"
-              type="search"
-              aria-label="Search all 33 PDF tools"
-              placeholder="Search all 33 tools..."
-              autoComplete="off"
-              value={searchQuery}
-              onChange={(e) => handleSearchChange(e.target.value)}
-              className="w-full py-2 px-3 bg-transparent border-0 text-sm text-light-on-surface dark:text-dark-on-surface placeholder-light-on-surface-variant dark:placeholder-dark-on-surface-variant focus:ring-0 focus:outline-none"
-            />
-            {hasQuery ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchQuery('');
-                  searchInputRef.current?.focus();
-                }}
-                aria-label="Clear search"
-                className="pressable mr-2 px-2 py-0.5 rounded text-[11px] font-semibold bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface"
+              <span
+                className="material-symbols-outlined text-[20px] text-light-on-surface-variant dark:text-dark-on-surface-variant pl-3.5 pointer-events-none"
+                aria-hidden="true"
               >
-                Esc
-              </button>
-            ) : (
-              <kbd className="mr-3 px-2 py-0.5 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                /
-              </kbd>
-            )}
-          </form>
+                search
+              </span>
+              <input
+                ref={searchInputRef}
+                id="toolSearchInput"
+                type="search"
+                aria-label="Search all 33 PDF tools"
+                placeholder="Search all 33 tools..."
+                autoComplete="off"
+                value={searchQuery}
+                onChange={(e) => handleSearchChange(e.target.value)}
+                className="w-full py-2 px-3 bg-transparent border-0 text-sm text-light-on-surface dark:text-dark-on-surface placeholder-light-on-surface-variant dark:placeholder-dark-on-surface-variant focus:ring-0 focus:outline-none"
+              />
+              {hasQuery ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery('');
+                    searchInputRef.current?.focus();
+                  }}
+                  aria-label="Clear search"
+                  className="pressable mr-2 px-2 py-0.5 rounded text-[11px] font-semibold bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface"
+                >
+                  Esc
+                </button>
+              ) : (
+                <kbd className="mr-3 px-2 py-0.5 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  /
+                </kbd>
+              )}
+            </form>
+          )}
 
           {/* Mobile Search Row */}
-          <form
-            onSubmit={handleSearchSubmit}
-            role="search"
-            className="flex md:hidden search-expand relative items-center w-full bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant focus-within:border-brand-red rounded-xl"
-          >
-            <span
-              className="material-symbols-outlined text-[18px] text-light-on-surface-variant dark:text-dark-on-surface-variant pl-3 pointer-events-none"
-              aria-hidden="true"
+          {!isWebsiteOnly && (
+            <form
+              onSubmit={handleSearchSubmit}
+              role="search"
+              className="flex md:hidden search-expand relative items-center w-full bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant focus-within:border-brand-red rounded-xl"
             >
-              search
-            </span>
-            <input
-              ref={mobileSearchInputRef}
-              type="search"
-              aria-label="Search all 33 PDF tools"
-              placeholder="Search all tools..."
-              autoComplete="off"
-              value={searchQuery}
-              onChange={(e) => handleSearchChange(e.target.value)}
-              className="w-full py-2 px-2.5 bg-transparent border-0 text-sm text-light-on-surface dark:text-dark-on-surface placeholder-light-on-surface-variant dark:placeholder-dark-on-surface-variant focus:ring-0 focus:outline-none"
-            />
-            {hasQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                className="mr-2 px-2 py-0.5 rounded text-[11px] font-semibold bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant"
+              <span
+                className="material-symbols-outlined text-[18px] text-light-on-surface-variant dark:text-dark-on-surface-variant pl-3 pointer-events-none"
+                aria-hidden="true"
               >
-                Clear
-              </button>
-            )}
-          </form>
+                search
+              </span>
+              <input
+                ref={mobileSearchInputRef}
+                type="search"
+                aria-label="Search all 33 PDF tools"
+                placeholder="Search all tools..."
+                autoComplete="off"
+                value={searchQuery}
+                onChange={(e) => handleSearchChange(e.target.value)}
+                className="w-full py-2 px-2.5 bg-transparent border-0 text-sm text-light-on-surface dark:text-dark-on-surface placeholder-light-on-surface-variant dark:placeholder-dark-on-surface-variant focus:ring-0 focus:outline-none"
+              />
+              {hasQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="mr-2 px-2 py-0.5 rounded text-[11px] font-semibold bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant"
+                >
+                  Clear
+                </button>
+              )}
+            </form>
+          )}
 
           {/* Desktop Right Actions */}
           <nav aria-label="Primary actions" className="hidden md:flex items-center gap-2 shrink-0">
-            <PrivacyBadge />
+            {!isWebsiteOnly && (
+              <>
+                <PrivacyBadge />
 
-            <Link
-              href="/recipes"
-              className={`pressable inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border font-label text-xs sm:text-sm font-semibold transition-colors ${
-                pathname === '/recipes'
-                  ? 'bg-brand-red text-pure-white border-brand-red'
-                  : 'bg-light-surface text-light-on-surface border-light-outline-variant hover:border-light-on-surface dark:bg-dark-surface-container-low dark:text-dark-on-surface dark:border-dark-outline-variant dark:hover:border-dark-on-surface'
-              }`}
-            >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">bolt</span>
-              <span>Recipes</span>
-            </Link>
+                <Link
+                  href="/recipes"
+                  className={`pressable inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border font-label text-xs sm:text-sm font-semibold transition-colors ${
+                    pathname === '/recipes'
+                      ? 'bg-brand-red text-pure-white border-brand-red'
+                      : 'bg-light-surface text-light-on-surface border-light-outline-variant hover:border-light-on-surface dark:bg-dark-surface-container-low dark:text-dark-on-surface dark:border-dark-outline-variant dark:hover:border-dark-on-surface'
+                  }`}
+                >
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">bolt</span>
+                  <span>Recipes</span>
+                </Link>
+              </>
+            )}
 
             <Link
               href="/support"
@@ -284,31 +303,35 @@ export function Header() {
               <span>Support</span>
             </Link>
 
-            <button
-              type="button"
-              onClick={() => setVaultOpen(true)}
-              aria-label="Open local file vault"
-              className="pressable inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-light-surface text-light-on-surface border border-light-outline-variant hover:border-light-on-surface dark:bg-dark-surface-container-low dark:text-dark-on-surface dark:border-dark-outline-variant dark:hover:border-dark-on-surface font-label text-xs sm:text-sm font-semibold transition-colors"
-            >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">folder_open</span>
-              <span>Vault</span>
-              {vaultEntries.length > 0 && (
-                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-brand-red text-pure-white">
-                  {vaultEntries.length}
-                </span>
-              )}
-            </button>
+            {!isWebsiteOnly && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setVaultOpen(true)}
+                  aria-label="Open local file vault"
+                  className="pressable inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-light-surface text-light-on-surface border border-light-outline-variant hover:border-light-on-surface dark:bg-dark-surface-container-low dark:text-dark-on-surface dark:border-dark-outline-variant dark:hover:border-dark-on-surface font-label text-xs sm:text-sm font-semibold transition-colors"
+                >
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">folder_open</span>
+                  <span>Vault</span>
+                  {vaultEntries.length > 0 && (
+                    <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-brand-red text-pure-white">
+                      {vaultEntries.length}
+                    </span>
+                  )}
+                </button>
 
-            {canInstall && (
-              <button
-                type="button"
-                onClick={handleInstallClick}
-                aria-label="Install PDFMaxx app"
-                className="pressable inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-brand-red text-pure-white font-label text-xs sm:text-sm font-semibold hover:opacity-90 transition-opacity"
-              >
-                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">download</span>
-                <span>Install</span>
-              </button>
+                {canInstall && (
+                  <button
+                    type="button"
+                    onClick={handleInstallClick}
+                    aria-label="Install PDFMaxx app"
+                    className="pressable inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-brand-red text-pure-white font-label text-xs sm:text-sm font-semibold hover:opacity-90 transition-opacity"
+                  >
+                    <span className="material-symbols-outlined text-[18px]" aria-hidden="true">download</span>
+                    <span>Install</span>
+                  </button>
+                )}
+              </>
             )}
 
             <button

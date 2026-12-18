@@ -221,8 +221,10 @@ header.app-header {
   transform-origin: center;
 }
 
-.search-expand:focus-within {
-  transform: scaleX(1.02);
+@media (min-width: 768px) {
+  .search-expand:focus-within {
+    transform: scaleX(1.02);
+  }
 }
 
 /* Quick Action Buttons */

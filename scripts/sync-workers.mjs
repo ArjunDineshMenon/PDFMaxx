@@ -8,6 +8,10 @@ const workersDir = join(rootDir, 'public', 'workers');
 const tesseractDir = join(workersDir, 'tesseract');
 
 rmSync(workersDir, { recursive: true, force: true });
+if (process.env.GITHUB_PAGES === 'true') {
+  console.log('GITHUB_PAGES=true: skipped bundling PDF.js/Tesseract workers');
+  process.exit(0);
+}
 mkdirSync(workersDir, { recursive: true });
 mkdirSync(tesseractDir, { recursive: true });
 

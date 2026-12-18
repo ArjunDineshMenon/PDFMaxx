@@ -15,6 +15,14 @@ export function ClientBootstrap() {
   useEffect(() => {
     installNetworkMonitor();
     listVaultEntries().then(setVaultEntries).catch(() => {});
+
+    // Launch native mobile (Android/iOS Capacitor) directly into the Document Studio rather than the Desktop landing site.
+    if (typeof window !== 'undefined' && isNativeMobile()) {
+      const p = window.location.pathname;
+      if (p === '/' || p === '' || p === '/index.html') {
+        window.location.replace(normalizeStaticPath('/app'));
+      }
+    }
   }, [setVaultEntries]);
 
   useEffect(() => {
@@ -45,7 +53,7 @@ export function ClientBootstrap() {
   }, [theme]);
 
   useEffect(() => {
-    if (isNativeMobile() || isTauriDesktop()) return;
+    if (isNativeMobile() || isTauriDesktop() || process.env.NEXT_PUBLIC_WEBSITE_ONLY === 'true') return;
     if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
 
     // Never cache Next.js dev server chunks/HTML with a Service Worker, and clean up any old dev SW.

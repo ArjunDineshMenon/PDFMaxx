@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { TOOLS } from '@/lib/tools-config';
 
 const WINDOWS_DOWNLOAD_URL = 'https://github.com/ArjunDineshMenon/PDFMaxx/releases/latest/download/pdfmaxx.exe';
+const ANDROID_DOWNLOAD_URL = 'https://github.com/ArjunDineshMenon/PDFMaxx/releases/latest/download/pdfmaxx.apk';
 const ALL_RELEASES_URL = 'https://github.com/ArjunDineshMenon/PDFMaxx/releases/latest';
 
 const WEBSITE_CATEGORIES = [
@@ -229,19 +230,28 @@ export function MarketingWebsite() {
 
           {/* 2-Column Hero Copy + Cloud-Bounce Animation */}
           <div className="mt-10 sm:mt-14 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
-            {/* Left: Subcopy + Windows Download CTA */}
+            {/* Left: Subcopy + Windows & Android Download CTAs */}
             <div className="lg:col-span-6 flex flex-col gap-6">
               <p className="font-body text-base sm:text-xl text-pure-white/95 max-w-md leading-relaxed">
-                Download PDFMaxx for Windows and run all 33 tools—edit, merge, compress, OCR, and sign—100% locally on
-                your PC. Free, offline, no account.
+                Download PDFMaxx for Windows or Android and run all 33 tools—edit, merge, compress, OCR, and sign—100%
+                locally on your device. Free, offline, no account.
               </p>
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <a
                   href={WINDOWS_DOWNLOAD_URL}
-                  className="inline-flex items-center justify-center px-7 py-3.5 rounded-full bg-pure-white text-ink font-display text-sm sm:text-base font-extrabold hover:bg-ink hover:text-pure-white transition-colors"
+                  className="inline-flex items-center justify-center px-6 sm:px-7 py-3.5 rounded-full bg-pure-white text-ink font-display text-sm sm:text-base font-extrabold hover:bg-ink hover:text-pure-white transition-colors"
                 >
                   Download for Windows
+                </a>
+                <a
+                  href={ANDROID_DOWNLOAD_URL}
+                  className="inline-flex items-center justify-center gap-2 px-6 sm:px-7 py-3.5 rounded-full bg-ink text-pure-white font-display text-sm sm:text-base font-extrabold hover:bg-pure-white hover:text-ink transition-colors"
+                >
+                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M17.6 9.48l1.84-3.18c.16-.31.04-.69-.26-.85-.29-.15-.65-.06-.83.22l-1.88 3.24a11.463 11.463 0 00-8.94 0L5.65 5.67c-.19-.29-.54-.38-.83-.22-.3.16-.42.54-.26.85l1.84 3.18C4.83 10.9 3.63 12.83 3.4 15h17.2c-.23-2.17-1.43-4.1-3-5.52zM8.5 13c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm7 0c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1z" />
+                  </svg>
+                  <span>Download for Android</span>
                 </a>
                 <a
                   href="#compare"
@@ -584,7 +594,7 @@ export function MarketingWebsite() {
               ],
               [
                 'Does PDFMaxx work without an internet connection?',
-                'Yes. Both the native Windows desktop app and the installed PWA bundle all workers, cmaps, standard fonts, and processing engines locally so you can run PDFMaxx completely air-gapped.',
+                'Yes. Both the Windows desktop app, Android app, and local bundle include all workers, cmaps, standard fonts, and processing engines so you can run PDFMaxx completely air-gapped.',
                 false,
               ],
               [
@@ -636,6 +646,15 @@ export function MarketingWebsite() {
               className="inline-flex items-center justify-center px-7 py-3.5 rounded-full bg-pure-white text-ink font-display text-sm sm:text-base font-extrabold hover:bg-ink hover:text-pure-white transition-colors"
             >
               Download for Windows
+            </a>
+            <a
+              href={ANDROID_DOWNLOAD_URL}
+              className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full bg-ink text-pure-white font-display text-sm sm:text-base font-extrabold hover:bg-pure-white hover:text-ink transition-colors"
+            >
+              <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M17.6 9.48l1.84-3.18c.16-.31.04-.69-.26-.85-.29-.15-.65-.06-.83.22l-1.88 3.24a11.463 11.463 0 00-8.94 0L5.65 5.67c-.19-.29-.54-.38-.83-.22-.3.16-.42.54-.26.85l1.84 3.18C4.83 10.9 3.63 12.83 3.4 15h17.2c-.23-2.17-1.43-4.1-3-5.52zM8.5 13c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm7 0c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1z" />
+              </svg>
+              <span>Download for Android</span>
             </a>
             <a
               href={ALL_RELEASES_URL}

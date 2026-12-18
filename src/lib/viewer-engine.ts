@@ -5,6 +5,7 @@
 import type JSZip from 'jszip';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { getDocxPreview, getJSZip, getPdfJs, getXLSX } from './libraries';
+import { downloadOrSaveOutputFile } from './native-bridge';
 import { getPdfDocumentInit } from './pdf-engine';
 import { useAppStore, type UploadedFileItem } from '@/store/useAppStore';
 
@@ -273,11 +274,13 @@ const Viewer = {
     state.page = options.page || 1;
     state.totalPages = fileObj.pageCount || (fileObj.pagesMeta ? fileObj.pagesMeta.length : 1) || 1;
     state.slide = options.slide || 1;
+    const isMobileViewport = typeof window !== 'undefined' && window.innerWidth < 768;
     state.activeSheetIndex = 0;
-    state.zoom = 1.0;
+    state.zoom = isMobileViewport ? 'fit' : 1.0;
     state.rotation = 0;
     state.invert = false;
     state.searchQuery = '';
+    state.sidebarOpen = !isMobileViewport;
     state.hexOffset = 0;
     state.pdfDoc = null;
     state.pptxPackage = null;
@@ -286,6 +289,10 @@ const Viewer = {
     if (!modal) return;
     modal.classList.remove('hidden');
     modal.classList.add('flex');
+
+    document.getElementById('omniSidebar')?.classList.toggle('hidden', !state.sidebarOpen);
+    const zoomLabel = document.getElementById('omniZoomLevel');
+    if (zoomLabel) zoomLabel.textContent = state.zoom === 'fit' ? 'Fit' : '100%';
 
     const nameEl = document.getElementById('omniFileName');
     const sizeEl = document.getElementById('omniFileSize');
@@ -1389,18 +1396,25 @@ const Viewer = {
     }
   },
 
-  downloadCurrentFile() {
+  async downloadCurrentFile() {
     if (!state.file?.bytes) return;
-    const blob = new Blob([state.file.bytes.slice()], { type: state.file.type || 'application/octet-stream' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = state.file.name || 'download';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
-    useAppStore.getState().showToast(`Downloaded ${state.file.name}`, '#10B981');
+    const filename = state.file.name || 'download';
+    try {
+      const outcome = await downloadOrSaveOutputFile({
+        filename,
+        bytes: state.file.bytes,
+        mimeType: state.file.type || 'application/octet-stream',
+        title: filename,
+      });
+      if (outcome !== 'cancelled') {
+        useAppStore.getState().showToast(
+          outcome === 'capacitor' ? `Ready to save or share ${filename}` : `Downloaded ${filename}`,
+          '#10B981',
+        );
+      }
+    } catch (err) {
+      useAppStore.getState().showToast(`Download failed: ${(err as Error).message}`, '#E11D48');
+    }
   },
 
   printCurrentDocument() {

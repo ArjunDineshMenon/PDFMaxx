@@ -34,6 +34,8 @@ jobs:
         run: npm ci
 
       - name: Build Next.js Static Export for GitHub Pages
+        env:
+          GITHUB_PAGES: 'true'
         run: npm run build:gh
 
       - name: Add .nojekyll for Next.js _next folder

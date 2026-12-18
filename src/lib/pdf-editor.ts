@@ -105,6 +105,8 @@ interface EditorState {
   activeDrawPoints: PdfPoint[];
   existingTextBlocks: TextBlock[];
   rendering: boolean;
+  lastTapTime: number;
+  lastTapTargetId: string | null;
 }
 
 let editorCallbacks: EditorCallbacks = { onApplyAndExport: null };
@@ -142,6 +144,8 @@ const editorState: EditorState = {
   activeDrawPoints: [],
   existingTextBlocks: [],
   rendering: false,
+  lastTapTime: 0,
+  lastTapTargetId: null,
 };
 
 function uid(): string {
@@ -430,7 +434,12 @@ const PdfEditor = {
     editorState.currentPage = clamp(startPage, 1, fileObj.pageCount || 1);
     editorState.selectedId = null;
     editorState.editingTextId = null;
-    editorState.zoom = window.innerWidth < 768 ? 0.72 : 1.05;
+    if (window.innerWidth < 768) {
+      const availW = Math.max(220, window.innerWidth - 96);
+      editorState.zoom = clamp(Math.round((availW / 612) * 100) / 100, 0.42, 0.85);
+    } else {
+      editorState.zoom = 1.05;
+    }
 
     const appState = useAppStore.getState();
     const saved = appState.visualEdits?.[fileObj.id] as Record<number, PdfAnnotation[]> | undefined;
@@ -730,10 +739,23 @@ const PdfEditor = {
           });
         } else {
           hit.className = 'absolute hover:outline hover:outline-1 hover:outline-dashed hover:outline-violet-400 cursor-text rounded-sm';
-          hit.title = 'Double-click to edit existing text';
+          hit.title = 'Double-click or double-tap to edit existing text';
           hit.addEventListener('dblclick', (e) => {
             e.stopPropagation();
             this.startEditExistingText(blk);
+          });
+          hit.addEventListener('pointerdown', (e) => {
+            if (e.pointerType !== 'touch') return;
+            const now = Date.now();
+            if (editorState.lastTapTargetId === blk.id && now - editorState.lastTapTime < 380) {
+              e.stopPropagation();
+              editorState.lastTapTime = 0;
+              editorState.lastTapTargetId = null;
+              this.startEditExistingText(blk);
+            } else {
+              editorState.lastTapTime = now;
+              editorState.lastTapTargetId = blk.id;
+            }
           });
         }
         hit.style.left = `${blk.x * z - 2}px`;
@@ -826,6 +848,7 @@ const PdfEditor = {
       box.style.width = `${bw * z}px`;
       box.style.height = `${bh * z}px`;
       box.style.boxSizing = 'border-box';
+      box.style.touchAction = 'none';
       box.style.cursor = editorState.activeTool === 'select' ? 'move' : 'inherit';
 
       if (ann.type === 'text' || ann.type === 'replace-text') {
@@ -873,6 +896,21 @@ const PdfEditor = {
           editorState.editingTextId = ann.id;
           this.renderOverlay();
         });
+        box.addEventListener('pointerdown', (e) => {
+          if (e.pointerType !== 'touch') return;
+          const now = Date.now();
+          if (editorState.lastTapTargetId === ann.id && now - editorState.lastTapTime < 380) {
+            e.stopPropagation();
+            editorState.lastTapTime = 0;
+            editorState.lastTapTargetId = null;
+            editorState.selectedId = ann.id;
+            editorState.editingTextId = ann.id;
+            this.renderOverlay();
+          } else {
+            editorState.lastTapTime = now;
+            editorState.lastTapTargetId = ann.id;
+          }
+        });
       } else if (ann.type === 'highlight') {
         box.style.backgroundColor = ann.fillColor || '#FEF08A';
         box.style.opacity = '0.42';
@@ -905,12 +943,13 @@ const PdfEditor = {
         if (!['draw', 'line', 'arrow', 'underline', 'strike'].includes(ann.type)) {
           ['nw', 'ne', 'sw', 'se'].forEach((corner) => {
             const handle = document.createElement('div');
-            handle.className = 'absolute w-2.5 h-2.5 bg-white border-2 border-violet-600 rounded-sm';
+            handle.className = 'absolute w-4 h-4 sm:w-2.5 sm:h-2.5 bg-white border-2 border-violet-600 rounded-sm shadow-sm';
             handle.style.cursor = `${corner}-resize`;
-            if (corner.includes('n')) handle.style.top = '-5px';
-            if (corner.includes('s')) handle.style.bottom = '-5px';
-            if (corner.includes('w')) handle.style.left = '-5px';
-            if (corner.includes('e')) handle.style.right = '-5px';
+            handle.style.touchAction = 'none';
+            if (corner.includes('n')) handle.style.top = '-7px';
+            if (corner.includes('s')) handle.style.bottom = '-7px';
+            if (corner.includes('w')) handle.style.left = '-7px';
+            if (corner.includes('e')) handle.style.right = '-7px';
             handle.addEventListener('pointerdown', (e) => {
               e.stopPropagation();
               editorState.dragMode = 'resize';
