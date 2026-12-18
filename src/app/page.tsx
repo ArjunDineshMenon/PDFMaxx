@@ -1,5 +1,5 @@
-import { ToolDirectory } from '@/components/ToolDirectory';
+import { MarketingWebsite } from '@/components/MarketingWebsite';
 
 export default function HomePage() {
-  return <ToolDirectory />;
+  return <MarketingWebsite />;
 }

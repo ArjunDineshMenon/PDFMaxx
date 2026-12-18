@@ -85,15 +85,15 @@ export function Header() {
   const handleSearchChange = (val: string) => {
     setSearchQuery(val);
     setSelectedCategory('all');
-    if (val.trim() && pathname !== '/') {
-      navigateApp('/', router);
+    if (val.trim() && pathname !== '/app' && pathname !== '/app/') {
+      navigateApp('/app', router);
     }
   };
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (pathname !== '/') {
-      navigateApp('/', router);
+    if (pathname !== '/app' && pathname !== '/app/') {
+      navigateApp('/app', router);
     }
   };
 
@@ -106,7 +106,7 @@ export function Header() {
           <div className="flex items-center justify-between gap-2 md:gap-4 w-full md:w-auto">
             {/* Logo */}
             <Link
-              href="/"
+              href="/app"
               onClick={() => {
                 setSelectedCategory('all');
                 setSearchQuery('');

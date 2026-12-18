@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { isTauriDesktop, navigateApp, saveOutputFileWithDialog, shareOutputFile, triggerLightHaptic } from '@/lib/native-bridge';
@@ -9,6 +9,7 @@ import { executeToolWorkflow, type ToolRunOptions } from '@/lib/processor';
 import { generateSampleFilesForTool } from '@/lib/sample-loader';
 import { getToolById, TOOLS } from '@/lib/tools-config';
 import { saveToVault } from '@/lib/vault';
+import { recordToolUsage } from '@/lib/tool-usage';
 import { extractSupportedFilesFromZip } from '@/lib/zip-extractor';
 import { useAppStore } from '@/store/useAppStore';
 import { ToolOptionsPanel } from './ToolOptionsPanel';
@@ -48,6 +49,10 @@ export function ToolWorkspace({ toolId }: ToolWorkspaceProps) {
   const [progressLabel, setProgressLabel] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    recordToolUsage(tool.id, 1);
+  }, [tool.id]);
 
   const updateOptions = useCallback((patch: Partial<ToolRunOptions>) => {
     setOptions((prev) => ({ ...prev, ...patch }));
@@ -156,6 +161,7 @@ export function ToolWorkspace({ toolId }: ToolWorkspaceProps) {
       );
       setLastOutput(result);
       incrementFilesProcessedLocally(activeFiles.length);
+      recordToolUsage(tool.id, 2);
       saveToVault({
         toolId: tool.id,
         toolTitle: tool.title,
@@ -266,7 +272,7 @@ export function ToolWorkspace({ toolId }: ToolWorkspaceProps) {
       <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-gray-900 p-4 rounded-2xl border border-slate-200 dark:border-gray-800 shadow-sm">
         <div className="flex items-center gap-3">
           <Link
-            href="/"
+            href="/app"
             className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-gray-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-gray-700 transition-colors"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">

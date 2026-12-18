@@ -333,6 +333,42 @@ header.app-header {
   background-color: #525659;
 }
 
+@keyframes stamp-in {
+  0% { transform: scale(2.4) rotate(-14deg); opacity: 0; }
+  60% { transform: scale(0.92) rotate(-6deg); opacity: 1; }
+  100% { transform: scale(1) rotate(-6deg); opacity: 1; }
+}
+
+.stamp-on {
+  animation: stamp-in 0.35s ease-out forwards;
+}
+
+.race-bar {
+  transition: width 0.12s linear;
+}
+
+@keyframes pdf-bounce {
+  0%, 100% { transform: translateX(0) rotate(-3deg); }
+  42% { transform: translateX(62px) rotate(2deg); }
+  52% { transform: translateX(52px) rotate(-6deg); }
+  72% { transform: translateX(6px) rotate(-2deg); }
+}
+
+@keyframes wall-impact {
+  0%, 38%, 58%, 100% { transform: scaleY(1); opacity: 0.9; }
+  44% { transform: scaleY(1.08); opacity: 1; }
+}
+
+.animate-pdf-bounce {
+  animation: pdf-bounce 2.8s cubic-bezier(0.35, 0, 0.25, 1) infinite;
+  will-change: transform;
+}
+
+.animate-wall-impact {
+  animation: wall-impact 2.8s ease-out infinite;
+  transform-origin: center;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

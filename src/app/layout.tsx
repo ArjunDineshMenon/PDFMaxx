@@ -1,8 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Bricolage_Grotesque, Commissioner, Red_Hat_Mono } from 'next/font/google';
+import { AppShell } from '@/components/AppShell';
 import { ClientBootstrap } from '@/components/ClientBootstrap';
-import { Footer } from '@/components/Footer';
-import { Header } from '@/components/Header';
 import { OmniViewerModal } from '@/components/OmniViewerModal';
 import { PdfEditorModal } from '@/components/PdfEditorModal';
 import { ToastBanner } from '@/components/ToastBanner';
@@ -66,9 +65,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     >
       <body className="min-h-screen flex flex-col bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased selection:bg-brand-red selection:text-pure-white">
         <ClientBootstrap />
-        <Header />
-        <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-10">{children}</main>
-        <Footer />
+        <AppShell>{children}</AppShell>
         <OmniViewerModal />
         <PdfEditorModal />
         <VaultDrawer />

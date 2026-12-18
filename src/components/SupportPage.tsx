@@ -32,7 +32,7 @@ export function SupportPage() {
       {/* Top Breadcrumb */}
       <div className="flex items-center justify-between gap-4">
         <Link
-          href="/"
+          href="/app"
           className="pressable inline-flex items-center gap-1.5 font-label text-sm font-semibold text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-brand-red dark:hover:text-dark-primary-accent"
         >
           <span className="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>

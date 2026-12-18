@@ -13,6 +13,7 @@
     "windows": [
       {
         "title": "PDFMaxx — Private PDF Converter, Editor & AI Suite",
+        "url": "app/",
         "width": 1360,
         "height": 880,
         "minWidth": 960,

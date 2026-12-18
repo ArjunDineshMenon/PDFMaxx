@@ -1,23 +1,27 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { FeaturedCarousel } from '@/components/FeaturedCarousel';
 import { getRecommendedTools, matchesToolQuery } from '@/lib/featured-slides';
 import { navigateApp } from '@/lib/native-bridge';
 import { formatBytes, inspectUploadedFile } from '@/lib/pdf-engine';
+import {
+  getDefaultTopToolsSnapshot,
+  getQuickActionMeta,
+  getTopUsedToolsSnapshot,
+  subscribeToolUsage,
+} from '@/lib/tool-usage';
 import { CATEGORIES, CATEGORY_SUMMARIES, TOOL_MATERIAL_ICONS, TOOLS, type ToolDefinition } from '@/lib/tools-config';
 import { useAppStore } from '@/store/useAppStore';
 
-const QUICK_ACTIONS = [
-  { id: 'edit-pdf', label: 'Edit', icon: 'edit_document' },
-  { id: 'merge-pdf', label: 'Merge', icon: 'call_merge' },
-  { id: 'compress-pdf', label: 'Compress', icon: 'compress' },
-  { id: 'sign-pdf', label: 'Sign', icon: 'draw' },
-  { id: 'pdf-to-word', label: 'Convert', icon: 'swap_horiz' },
-  { id: 'ocr-pdf', label: 'OCR', icon: 'document_scanner' },
-] as const;
+function gridClassForCount(count: number): string {
+  if (count === 1) return 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3';
+  if (count === 2) return 'grid-cols-2';
+  if (count === 3) return 'grid-cols-2 lg:grid-cols-3';
+  return 'grid-cols-2 lg:grid-cols-4';
+}
 
 function isCompatibleWithFile(tool: ToolDefinition, filename: string): boolean {
   if (!filename || tool.accept === '*/*') return true;
@@ -30,15 +34,13 @@ function isCompatibleWithFile(tool: ToolDefinition, filename: string): boolean {
     .includes(ext);
 }
 
-function gridClassForCount(count: number): string {
-  if (count === 1) return 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3';
-  if (count === 2) return 'grid-cols-2';
-  if (count === 3) return 'grid-cols-2 lg:grid-cols-3';
-  return 'grid-cols-2 lg:grid-cols-4';
-}
-
 export function ToolDirectory() {
   const router = useRouter();
+  const topUsedTools = useSyncExternalStore(
+    subscribeToolUsage,
+    getTopUsedToolsSnapshot,
+    getDefaultTopToolsSnapshot,
+  );
   const searchQuery = useAppStore((s) => s.searchQuery);
   const selectedCategory = useAppStore((s) => s.selectedCategory);
   const setSearchQuery = useAppStore((s) => s.setSearchQuery);
@@ -123,25 +125,29 @@ export function ToolDirectory() {
         <div className="space-y-4 sm:space-y-6">
           <FeaturedCarousel />
 
-          {/* Six Primary Quick Actions */}
-          <div aria-label="Primary actions" className="grid grid-cols-3 md:grid-cols-6 gap-2 sm:gap-4">
-            {QUICK_ACTIONS.map((qa) => (
-              <Link
-                key={qa.id}
-                href={`/tools/${qa.id}`}
-                className="quick-action-btn group flex items-center justify-center gap-1.5 sm:gap-2 py-3 px-2 sm:px-4 rounded-xl bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant hover:border-brand-red dark:hover:border-dark-primary-accent"
-              >
-                <span
-                  className="qa-icon material-symbols-outlined text-[18px] sm:text-[20px] text-light-on-surface dark:text-dark-on-surface group-hover:text-brand-red dark:group-hover:text-dark-primary-accent"
-                  aria-hidden="true"
+          {/* Top 6 Most-Used Features */}
+          <div aria-label="Top 6 most used features" className="grid grid-cols-3 md:grid-cols-6 gap-2 sm:gap-4">
+            {topUsedTools.map((tool) => {
+              const { label, icon } = getQuickActionMeta(tool);
+              return (
+                <Link
+                  key={tool.id}
+                  href={`/tools/${tool.id}`}
+                  title={tool.title}
+                  className="quick-action-btn group flex items-center justify-center gap-1.5 sm:gap-2 py-3 px-2 sm:px-3 rounded-xl bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant hover:border-brand-red dark:hover:border-dark-primary-accent min-w-0"
                 >
-                  {qa.icon}
-                </span>
-                <span className="font-label text-xs sm:text-sm font-semibold text-light-on-surface dark:text-dark-on-surface">
-                  {qa.label}
-                </span>
-              </Link>
-            ))}
+                  <span
+                    className="qa-icon material-symbols-outlined text-[18px] sm:text-[20px] text-light-on-surface dark:text-dark-on-surface group-hover:text-brand-red dark:group-hover:text-dark-primary-accent shrink-0"
+                    aria-hidden="true"
+                  >
+                    {icon}
+                  </span>
+                  <span className="font-label text-xs sm:text-sm font-semibold text-light-on-surface dark:text-dark-on-surface truncate">
+                    {label}
+                  </span>
+                </Link>
+              );
+            })}
           </div>
 
           <div className="text-center">

@@ -1,4 +1,4 @@
-name: Build & Release PDFMaxx.exe
+name: Build & Release PDFMaxx Desktop (Tauri 2)
 
 on:
   push:
@@ -11,7 +11,7 @@ permissions:
   contents: write
 
 jobs:
-  build-windows-exe:
+  build-windows-tauri:
     runs-on: windows-latest
     steps:
       - name: Checkout repository
@@ -20,27 +20,32 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
         with:
-          python-version: '3.12'
+          workspaces: src-tauri
 
-      - name: Install dependencies and build Next.js static export
-        run: |
-          npm ci
-          npm run build
+      - name: Install dependencies
+        run: npm ci
 
-      - name: Build self-contained PDFMaxx.exe
-        run: python desktop/build_standalone.py
+      - name: Build Tauri 2 Windows Desktop App
+        run: npm run tauri:build
+
+      - name: Stage pdfmaxx.exe for Release
+        shell: pwsh
+        run: Copy-Item "src-tauri/target/release/pdfmaxx.exe" "pdfmaxx.exe" -Force
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PDFMaxx-Windows
-          path: PDFMaxx.exe
+          name: PDFMaxx-Windows-Tauri
+          path: pdfmaxx.exe
 
       - name: Create GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
@@ -48,16 +53,11 @@ jobs:
         with:
           name: "PDFMaxx ${{ github.ref_name }}"
           body: |
-            ## PDFMaxx ${{ github.ref_name }} — All-in-One 33-Tool PDF & Image Suite
+            ## PDFMaxx ${{ github.ref_name }} — Local-First Document Studio
 
-            ### ⬇️ Download
-            Download **PDFMaxx.exe** below — it's a single standalone file, no installation needed!
-
-            ### What's included
-            - 33 PDF, image, office, OCR, visual editor & AI tools powered by Next.js static export
-            - Beautiful dark/light mode UI
-            - 100% offline & client-side — your files never leave your device
-          files: PDFMaxx.exe
+            ### Download for Windows
+            Download **pdfmaxx.exe** below — powered by Tauri 2 + WebView2 with native Save-As dialogs and 100% offline processing.
+          files: pdfmaxx.exe
           draft: false
           prerelease: false
 
@@ -68,14 +68,10 @@ jobs:
           tag_name: latest
           name: "PDFMaxx — Latest Build"
           body: |
-            ## PDFMaxx — Latest Build
+            ## PDFMaxx — Latest Windows Desktop Build
 
-            **⬇️ Download PDFMaxx.exe below** — single file, no installation needed!
-
-            - 33 PDF & image tools built-in
-            - 100% offline, client-side processing
-            - Standalone Windows executable with embedded Next.js static export
-          files: PDFMaxx.exe
+            Download **pdfmaxx.exe** below — native Tauri 2 + WebView2 desktop app with all 33 tools running 100% locally.
+          files: pdfmaxx.exe
           draft: false
           prerelease: false
           make_latest: true
