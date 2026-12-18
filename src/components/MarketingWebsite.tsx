@@ -28,10 +28,7 @@ const DEFAULT_INVOICE = {
 };
 
 export function MarketingWebsite() {
-  // 1. Hero local dropzone feedback
-  const [droppedName, setDroppedName] = useState<string | null>(null);
-
-  // 2. Interactive invoice editor
+  // 1. Interactive invoice editor
   const [invoice, setInvoice] = useState(DEFAULT_INVOICE);
   const invoiceDirty =
     invoice.title !== DEFAULT_INVOICE.title ||
@@ -210,21 +207,18 @@ export function MarketingWebsite() {
             </a>
 
             <nav className="flex flex-wrap items-center gap-4 sm:gap-7" aria-label="Primary navigation">
-              <a href="#tools" className="text-xs sm:text-sm font-medium text-pure-white/90 hover:text-pure-white">
-                33 tools
-              </a>
               <a href="#compare" className="text-xs sm:text-sm font-medium text-pure-white/90 hover:text-pure-white">
                 Compare
               </a>
-              <a href="#download" className="text-xs sm:text-sm font-medium text-pure-white/90 hover:text-pure-white">
-                Download
+              <a href="#faq" className="text-xs sm:text-sm font-medium text-pure-white/90 hover:text-pure-white">
+                FAQ
               </a>
-              <Link
-                href="/app"
+              <a
+                href="#download"
                 className="inline-flex items-center px-4 py-1.5 rounded-full bg-pure-white text-ink text-xs sm:text-sm font-bold hover:bg-pure-white/90 transition-colors"
               >
-                Open Web App
-              </Link>
+                Download
+              </a>
             </nav>
           </header>
 
@@ -233,48 +227,28 @@ export function MarketingWebsite() {
             Your PDF isn’t going anywhere.
           </h1>
 
-          {/* 2-Column Hero Interaction + Cloud-Bounce Animation */}
-          <div className="mt-10 sm:mt-14 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
-            {/* Left: Subcopy + Local Dropzone + Primary CTAs */}
-            <div className="lg:col-span-6 flex flex-col gap-5">
-              <p className="font-body text-base sm:text-lg text-pure-white/95 max-w-md">
-                Edit, merge, compress, OCR and sign on your own device. Free, offline, no account.
+          {/* 2-Column Hero Copy + Cloud-Bounce Animation */}
+          <div className="mt-10 sm:mt-14 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+            {/* Left: Subcopy + Windows Download CTA */}
+            <div className="lg:col-span-6 flex flex-col gap-6">
+              <p className="font-body text-base sm:text-xl text-pure-white/95 max-w-md leading-relaxed">
+                Download PDFMaxx for Windows and run all 33 tools—edit, merge, compress, OCR, and sign—100% locally on
+                your PC. Free, offline, no account.
               </p>
-
-              <label
-                htmlFor="hero-pdf-input"
-                className="block rounded-xl border-2 border-dashed border-pure-white/65 bg-brand-red hover:border-pure-white transition-colors p-5 sm:p-6 cursor-pointer"
-              >
-                <span className="block font-body text-sm sm:text-base text-pure-white mb-3">
-                  {droppedName
-                    ? `${droppedName} stays right here — 0 B uploaded.`
-                    : 'Drop a PDF here. It never leaves your device.'}
-                </span>
-                <input
-                  id="hero-pdf-input"
-                  type="file"
-                  accept=".pdf"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    setDroppedName(f ? f.name : null);
-                  }}
-                  className="block w-full text-xs sm:text-sm text-pure-white file:mr-3 file:py-1.5 file:px-3 file:rounded file:border-0 file:text-xs sm:file:text-sm file:font-semibold file:bg-pure-white file:text-ink hover:file:bg-pure-white/90 cursor-pointer"
-                />
-              </label>
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <a
                   href={WINDOWS_DOWNLOAD_URL}
-                  className="inline-flex items-center justify-center px-6 py-3 rounded-full bg-pure-white text-ink font-display text-sm sm:text-base font-extrabold hover:bg-ink hover:text-pure-white transition-colors"
+                  className="inline-flex items-center justify-center px-7 py-3.5 rounded-full bg-pure-white text-ink font-display text-sm sm:text-base font-extrabold hover:bg-ink hover:text-pure-white transition-colors"
                 >
                   Download for Windows
                 </a>
-                <Link
-                  href="/app"
-                  className="inline-flex items-center justify-center px-6 py-3 rounded-full border-2 border-pure-white/75 text-pure-white font-display text-sm sm:text-base font-bold hover:bg-pure-white hover:text-ink transition-colors"
+                <a
+                  href="#compare"
+                  className="inline-flex items-center justify-center px-6 py-3.5 rounded-full border-2 border-pure-white/75 text-pure-white font-display text-sm sm:text-base font-bold hover:bg-pure-white hover:text-ink transition-colors"
                 >
-                  Launch 33 Tools →
-                </Link>
+                  Why Local Only?
+                </a>
               </div>
             </div>
 
@@ -557,9 +531,9 @@ export function MarketingWebsite() {
           ) : (
             <div className="border-t-2 border-ink divide-y-2 divide-ink">
               {visibleTools.map((tool) => (
-                <Link
+                <a
                   key={tool.id}
-                  href={`/tools/${tool.id}`}
+                  href="#download"
                   className="group py-4 sm:py-5 flex items-baseline justify-between gap-4 hover:text-brand-red transition-colors"
                 >
                   <span className="font-display text-2xl sm:text-4xl font-extrabold text-ink group-hover:text-brand-red transition-colors">
@@ -568,7 +542,7 @@ export function MarketingWebsite() {
                   <span className="font-body text-xs sm:text-base text-ink/70 text-right line-clamp-1 max-w-md">
                     {tool.desc}
                   </span>
-                </Link>
+                </a>
               ))}
             </div>
           )}
@@ -663,12 +637,6 @@ export function MarketingWebsite() {
             >
               Download for Windows
             </a>
-            <Link
-              href="/app"
-              className="inline-flex items-center justify-center px-7 py-3.5 rounded-full bg-ink text-pure-white font-display text-sm sm:text-base font-extrabold hover:bg-pure-white hover:text-ink transition-colors"
-            >
-              Launch Web App
-            </Link>
             <a
               href={ALL_RELEASES_URL}
               target="_blank"
