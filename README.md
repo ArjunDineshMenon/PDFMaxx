@@ -38,8 +38,6 @@
 3. If Windows SmartScreen appears on first run, click **"More info"** → **"Run anyway"**
 4. The app opens in your browser (Google Chrome, Microsoft Edge, or Brave) in standalone desktop app mode
 
-> **Requirements:** Windows 10/11 with Google Chrome, Microsoft Edge, or Brave Browser installed. Runs **100% offline** with zero external CDN requests — all libraries & Web Workers are bundled inside the Next.js static export.
-
 ---
 
 ## ✨ Features — 33 Built-In Tools + Workflow Automation
