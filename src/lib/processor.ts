@@ -20,6 +20,7 @@ import {
   renderPdfPageToJpeg,
   type PdfBookmarkSection,
 } from './pdf-engine';
+import { layoutText, renderTextLine } from './editor-text';
 import type { ToolDefinition } from './tools-config';
 import type { FormFieldItem, OutputResult, UploadedFileItem } from '@/store/useAppStore';
 
@@ -534,7 +535,7 @@ export async function processToolOnFiles(
     };
   }
 
-  if (primaryFile.ext === 'pdf' && (!primaryFile.pagesData || primaryFile.pagesData.length === 0)) {
+  if (tool.id !== 'edit-pdf' && primaryFile.ext === 'pdf' && (!primaryFile.pagesData || primaryFile.pagesData.length === 0)) {
     const extracted = await extractFullPdfWithPdfJs(primaryFile.bytes, primaryFile.name, (cur, tot) => {
       setProgress?.(`Reading Page ${cur} of ${tot}...`);
     });
@@ -1216,7 +1217,7 @@ ${pagesHtml.join('\n')}
     resultSummary = `Translated all ${translatedPages.length} page(s) of ${primaryFile.name} into ${targetLang.toUpperCase()}.`;
   } else {
     // C. PDF-LIB MANIPULATION, CONVERSION TO PDF & SECURITY
-    const { PDFDocument, StandardFonts, rgb, degrees } = await getPdfLib();
+    const { PDFDocument, StandardFonts, rgb, degrees, pushGraphicsState, popGraphicsState, concatTransformationMatrix } = await getPdfLib();
     const outDoc = await PDFDocument.create();
     const fontBold = await outDoc.embedFont(StandardFonts.HelveticaBold);
     const fontReg = await outDoc.embedFont(StandardFonts.Helvetica);
@@ -1676,77 +1677,122 @@ ${pagesHtml.join('\n')}
 
         if (tool.id === 'edit-pdf') {
           const fileVisualEdits = ctx.visualEdits?.[primaryFile.id] || null;
-          const hasAnyVisualEdits = fileVisualEdits && Object.values(fileVisualEdits).some((arr) => arr && arr.length > 0);
+          if (!opts.editUseFallback) {
+            const pageAnns = meta.isBlank ? [] : fileVisualEdits?.[meta.num] || [];
+            // PDF.js displays the cropped page after its intrinsic rotation.
+            // Draw in those coordinates, before any extra workspace rotation.
+            const crop = page.getCropBox();
+            const angle = ((page.getRotation().angle - (meta.rotation || 0)) % 360 + 360) % 360;
+            const height = angle === 90 || angle === 270 ? crop.width : crop.height;
+            const { x, y, width: w, height: h } = crop;
+            const transform = angle === 90 ? concatTransformationMatrix(0, 1, -1, 0, x + w, y)
+              : angle === 180 ? concatTransformationMatrix(-1, 0, 0, -1, x + w, y + h)
+              : angle === 270 ? concatTransformationMatrix(0, -1, 1, 0, x, y + h)
+              : concatTransformationMatrix(1, 0, 0, 1, x, y);
+            if (pageAnns.length) page.pushOperators(pushGraphicsState(), transform);
+            const fontCache = new Map<string, typeof fontReg>();
+            const getCachedFont = async (fontKey: string, stdFont: typeof StandardFonts[keyof typeof StandardFonts]) => {
+              const cached = fontCache.get(fontKey);
+              if (cached) return cached;
+              const embedded = await outDoc.embedFont(stdFont);
+              fontCache.set(fontKey, embedded);
+              return embedded;
+            };
 
-          if (hasAnyVisualEdits && fileVisualEdits) {
-            const pageAnns = fileVisualEdits[meta.num] || [];
             for (const ann of pageAnns) {
               const c = hexToPdfRgb(ann.color || '#1E293B', rgb);
+              const ax = Number(ann.x ?? 0);
+              const ay = Number(ann.y ?? 0);
+              const aw = Math.max(0, Number(ann.w ?? 0));
+              const ah = Math.max(0, Number(ann.h ?? 0));
 
               if (ann.type === 'whiteout') {
-                page.drawRectangle({ x: ann.x, y: height - ann.y - ann.h, width: ann.w, height: ann.h, color: rgb(1, 1, 1) });
+                page.drawRectangle({ x: ax, y: height - ay - ah, width: aw, height: ah, color: rgb(1, 1, 1) });
               } else if (ann.type === 'highlight') {
                 const fc = hexToPdfRgb(ann.fillColor || '#FEF08A', rgb);
-                page.drawRectangle({ x: ann.x, y: height - ann.y - ann.h, width: ann.w, height: ann.h, color: fc, opacity: 0.42 });
+                page.drawRectangle({ x: ax, y: height - ay - ah, width: aw, height: ah, color: fc, opacity: 0.42 });
               } else if (ann.type === 'text' || ann.type === 'replace-text') {
                 if (ann.type === 'replace-text') {
                   const bgColorPdf = hexToPdfRgb(ann.bgColor || '#FFFFFF', rgb);
-                  page.drawRectangle({ x: ann.x, y: height - ann.y - ann.h, width: ann.w, height: ann.h, color: bgColorPdf });
+                  const mask = ann.mask ?? { x: ax, y: ay, w: aw, h: ah };
+                  page.drawRectangle({ x: mask.x, y: height - mask.y - mask.h, width: mask.w, height: mask.h, color: bgColorPdf });
                 }
                 let chosenFont = fontReg;
                 if (ann.fontFamily === 'Times') {
-                  chosenFont = await outDoc.embedFont(
-                    ann.bold ? StandardFonts.TimesRomanBold : ann.italic ? StandardFonts.TimesRomanItalic : StandardFonts.TimesRoman
-                  );
+                  if (ann.bold && ann.italic) {
+                    chosenFont = await getCachedFont('TimesBI', StandardFonts.TimesRomanBoldItalic);
+                  } else if (ann.bold) {
+                    chosenFont = await getCachedFont('TimesB', StandardFonts.TimesRomanBold);
+                  } else if (ann.italic) {
+                    chosenFont = await getCachedFont('TimesI', StandardFonts.TimesRomanItalic);
+                  } else {
+                    chosenFont = await getCachedFont('TimesR', StandardFonts.TimesRoman);
+                  }
                 } else if (ann.fontFamily === 'Courier') {
-                  chosenFont = await outDoc.embedFont(
-                    ann.bold ? StandardFonts.CourierBold : ann.italic ? StandardFonts.CourierOblique : StandardFonts.Courier
-                  );
+                  if (ann.bold && ann.italic) {
+                    chosenFont = await getCachedFont('CourierBI', StandardFonts.CourierBoldOblique);
+                  } else if (ann.bold) {
+                    chosenFont = await getCachedFont('CourierB', StandardFonts.CourierBold);
+                  } else if (ann.italic) {
+                    chosenFont = await getCachedFont('CourierI', StandardFonts.CourierOblique);
+                  } else {
+                    chosenFont = await getCachedFont('CourierR', StandardFonts.Courier);
+                  }
                 } else if (ann.bold && ann.italic) {
-                  chosenFont = await outDoc.embedFont(StandardFonts.HelveticaBoldOblique);
+                  chosenFont = await getCachedFont('HelvBI', StandardFonts.HelveticaBoldOblique);
                 } else if (ann.bold) {
                   chosenFont = fontBold;
                 } else if (ann.italic) {
-                  chosenFont = await outDoc.embedFont(StandardFonts.HelveticaOblique);
+                  chosenFont = await getCachedFont('HelvI', StandardFonts.HelveticaOblique);
                 }
 
-                const fSize = ann.fontSize || 16;
-                const textLines = String(ann.text || '').split('\n');
-                let curY = height - ann.y - fSize * 0.88;
-                for (const tLine of textLines) {
-                  const safeLine = tLine.replace(/[^\x20-\x7E]/g, '');
-                  if (safeLine) {
-                    page.drawText(safeLine, { x: ann.x + 2, y: curY, size: fSize, font: chosenFont, color: c });
+                const fSize = Math.max(2, Number(ann.fontSize || 14));
+                const textLines = layoutText(ann, typeof document === 'undefined'
+                  ? text => chosenFont.widthOfTextAtSize(text, fSize) : undefined);
+                const supported = new Set(chosenFont.getCharacterSet());
+                let curY = height - ay - fSize * 0.86;
+                for (const line of textLines) {
+                  if ([...line].some(char => !supported.has(char.codePointAt(0)!))) {
+                    const rendered = renderTextLine(ann, line);
+                    const image = await outDoc.embedPng(rendered.png);
+                    page.drawImage(image, {
+                      x: ax, y: curY + 1.1 * fSize - rendered.height,
+                      width: rendered.width, height: rendered.height,
+                    });
+                  } else if (line) {
+                    page.drawText(line, { x: ax + 1, y: curY, size: fSize, font: chosenFont, color: c });
                   }
                   curY -= fSize * 1.15;
                 }
               } else if (ann.type === 'rect') {
                 const hasFill = ann.fillColor && ann.fillColor !== 'transparent';
                 page.drawRectangle({
-                  x: ann.x,
-                  y: height - ann.y - ann.h,
-                  width: ann.w,
-                  height: ann.h,
+                  x: ax,
+                  y: height - ay - ah,
+                  width: aw,
+                  height: ah,
                   borderColor: c,
                   borderWidth: ann.strokeWidth || 2,
+                  borderOpacity: 1,
                   color: hasFill ? hexToPdfRgb(ann.fillColor, rgb) : undefined,
                   opacity: hasFill ? 0.25 : undefined,
                 });
               } else if (ann.type === 'circle') {
                 const hasFill = ann.fillColor && ann.fillColor !== 'transparent';
                 page.drawEllipse({
-                  x: ann.x + ann.w / 2,
-                  y: height - ann.y - ann.h / 2,
-                  xScale: ann.w / 2,
-                  yScale: ann.h / 2,
+                  x: ax + aw / 2,
+                  y: height - ay - ah / 2,
+                  xScale: aw / 2,
+                  yScale: ah / 2,
                   borderColor: c,
                   borderWidth: ann.strokeWidth || 2,
+                  borderOpacity: 1,
                   color: hasFill ? hexToPdfRgb(ann.fillColor, rgb) : undefined,
                   opacity: hasFill ? 0.25 : undefined,
                 });
               } else if (['line', 'arrow', 'underline', 'strike'].includes(ann.type)) {
-                const sx = ann.x1, sy = height - ann.y1;
-                const ex = ann.x2, ey = height - ann.y2;
+                const sx = Number(ann.x1 ?? 0), sy = height - Number(ann.y1 ?? 0);
+                const ex = Number(ann.x2 ?? 0), ey = height - Number(ann.y2 ?? 0);
                 page.drawLine({ start: { x: sx, y: sy }, end: { x: ex, y: ey }, thickness: ann.strokeWidth || 2.5, color: c });
                 if (ann.type === 'arrow') {
                   const angle = Math.atan2(ey - sy, ex - sx);
@@ -1764,6 +1810,8 @@ ${pagesHtml.join('\n')}
                     color: c,
                   });
                 }
+              } else if (ann.type === 'draw' && ann.points?.length === 1) {
+                page.drawCircle({ x: ann.points[0].x, y: height - ann.points[0].y, size: (ann.strokeWidth || 3) / 2, color: c });
               } else if (ann.type === 'draw' && ann.points?.length > 1) {
                 for (let pIdx = 1; pIdx < ann.points.length; pIdx++) {
                   const p1 = ann.points[pIdx - 1];
@@ -1776,24 +1824,32 @@ ${pagesHtml.join('\n')}
                   });
                 }
               } else if (ann.type === 'check') {
-                const bx = ann.x, by = height - ann.y - ann.h, bw = ann.w, bh = ann.h;
+                const bx = ax, by = height - ay - ah, bw = aw, bh = ah;
                 page.drawLine({ start: { x: bx + bw * 0.18, y: by + bh * 0.48 }, end: { x: bx + bw * 0.42, y: by + bh * 0.22 }, thickness: 3, color: c });
                 page.drawLine({ start: { x: bx + bw * 0.42, y: by + bh * 0.22 }, end: { x: bx + bw * 0.84, y: by + bh * 0.78 }, thickness: 3, color: c });
               } else if (ann.type === 'cross') {
-                const bx = ann.x, by = height - ann.y - ann.h, bw = ann.w, bh = ann.h;
+                const bx = ax, by = height - ay - ah, bw = aw, bh = ah;
                 page.drawLine({ start: { x: bx + bw * 0.2, y: by + bh * 0.2 }, end: { x: bx + bw * 0.8, y: by + bh * 0.8 }, thickness: 3, color: c });
                 page.drawLine({ start: { x: bx + bw * 0.2, y: by + bh * 0.8 }, end: { x: bx + bw * 0.8, y: by + bh * 0.2 }, thickness: 3, color: c });
               } else if (ann.type === 'stamp') {
-                const sy = height - ann.y - ann.h;
-                page.drawRectangle({ x: ann.x, y: sy, width: ann.w, height: ann.h, color: rgb(1, 1, 1), borderColor: c, borderWidth: 2.5, opacity: 0.9 });
-                const safeStamp = String(ann.text || 'APPROVED').replace(/[^\x20-\x7E]/g, '');
-                page.drawText(safeStamp, {
-                  x: ann.x + 12,
-                  y: sy + ann.h / 2 - (ann.fontSize || 18) * 0.35,
-                  size: ann.fontSize || 18,
-                  font: fontBold,
-                  color: c,
-                });
+                const sy = height - ay - ah;
+                page.drawRectangle({ x: ax, y: sy, width: aw, height: ah, color: rgb(1, 1, 1), borderColor: c, borderWidth: 2.5, opacity: 0.9 });
+                const label = String(ann.text || 'APPROVED');
+                const supported = new Set(fontBold.getCharacterSet());
+                const size = Math.min(ann.fontSize || 18, ah * 0.65);
+                if ([...label].some(char => !supported.has(char.codePointAt(0)!))) {
+                  const rendered = renderTextLine({ ...ann, fontSize: size, bold: true }, label);
+                  const img = await outDoc.embedPng(rendered.png);
+                  const scale = Math.min(1, aw / rendered.width);
+                  const w = rendered.width * scale, h = rendered.height * scale;
+                  page.drawImage(img, { x: ax + (aw - w) / 2, y: sy + (ah - h) / 2, width: w, height: h });
+                } else {
+                  const fitted = Math.min(size, (aw - 6) / fontBold.widthOfTextAtSize(label, 1));
+                  page.drawText(label, {
+                    x: ax + (aw - fontBold.widthOfTextAtSize(label, fitted)) / 2,
+                    y: sy + ah / 2 - fitted * 0.35, size: fitted, font: fontBold, color: c,
+                  });
+                }
               } else if (ann.type === 'image' && ann.dataUrl) {
                 try {
                   const base64 = ann.dataUrl.split(',')[1];
@@ -1801,12 +1857,16 @@ ${pagesHtml.join('\n')}
                   const imgBytes = new Uint8Array(binStr.length);
                   for (let b = 0; b < binStr.length; b++) imgBytes[b] = binStr.charCodeAt(b);
                   const embeddedImg = ann.dataUrl.startsWith('data:image/png') ? await outDoc.embedPng(imgBytes) : await outDoc.embedJpg(imgBytes);
-                  page.drawImage(embeddedImg, { x: ann.x, y: height - ann.y - ann.h, width: ann.w, height: ann.h });
+                  const size = embeddedImg.scaleToFit(aw, ah);
+                  page.drawImage(embeddedImg, {
+                    x: ax + (aw - size.width) / 2, y: height - ay - (ah + size.height) / 2, ...size,
+                  });
                 } catch {
-                  // Ignore broken image
+                  throw new Error('Could not export an inserted image. Please reinsert it.');
                 }
               }
             }
+            if (pageAnns.length) page.pushOperators(popGraphicsState());
           } else {
             const txt = opts.editText || 'APPROVED';
             const fSize = opts.editFontSize || 16;
