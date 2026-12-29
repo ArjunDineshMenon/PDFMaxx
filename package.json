@@ -1,6 +1,6 @@
 {
   "name": "pdfmaxx",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "PDFMaxx — 33-in-1 Private Client-Side PDF Converter, Editor, Workflow Recipes & Mobile Suite",
   "scripts": {
     "dev": "node scripts/sync-workers.mjs && next dev",

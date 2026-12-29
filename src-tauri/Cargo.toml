@@ -1,6 +1,6 @@
 [package]
 name = "pdfmaxx"
-version = "2.0.0"
+version = "2.0.1"
 description = "PDFMaxx — 33-in-1 Private Client-Side PDF Converter, Editor & AI Suite"
 authors = ["Arjun Dinesh Menon"]
 edition = "2021"
