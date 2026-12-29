@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const pkg = JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8')) as { version: string };
+const pkg = JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8'));
 const rawTag = process.env.RELEASE_TAG || `v${pkg.version}`;
 const version = (process.env.APP_VERSION || rawTag).replace(/^v/i, '');
 const pubDate = new Date().toISOString();
