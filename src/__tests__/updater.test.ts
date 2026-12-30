@@ -90,4 +90,34 @@ describe('updater version comparison and release checks', () => {
     const forced = await checkForAppUpdate({ force: true });
     expect(forced?.latestVersion).toBe('2.1.0');
   });
+
+  it('parses CORS-safe GitHub Releases REST API response when direct manifest is unavailable', async () => {
+    const ls = createMemoryStorage();
+    vi.stubGlobal('window', {});
+    vi.stubGlobal('localStorage', ls);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (String(url).includes('api.github.com')) {
+          return {
+            ok: true,
+            json: async () => ({
+              tag_name: 'v2.2.0',
+              body: 'CORS-safe release test',
+              published_at: '2026-12-30T00:00:00Z',
+              assets: [
+                { name: 'pdfmaxx.apk', browser_download_url: 'https://github.com/ArjunDineshMenon/PDFMaxx/releases/download/v2.2.0/pdfmaxx.apk' },
+                { name: 'pdfmaxx-setup.exe', browser_download_url: 'https://github.com/ArjunDineshMenon/PDFMaxx/releases/download/v2.2.0/pdfmaxx-setup.exe' },
+              ],
+            }),
+          };
+        }
+        return { ok: false, json: async () => ({}) };
+      }),
+    );
+
+    const found = await checkForAppUpdate({ force: true });
+    expect(found?.latestVersion).toBe('2.2.0');
+    expect(found?.androidUrl).toContain('v2.2.0/pdfmaxx.apk');
+  });
 });

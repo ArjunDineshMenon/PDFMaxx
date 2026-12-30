@@ -41,6 +41,69 @@ public class AppUpdaterPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void fetchUpdateManifest(PluginCall call) {
+        final String urlStr = call.getString("url", "");
+        if (urlStr == null || !urlStr.startsWith(ALLOWED_PREFIX)) {
+            call.reject("Invalid manifest URL");
+            return;
+        }
+
+        new Thread(() -> {
+            HttpURLConnection conn = null;
+            try {
+                String currentUrl = urlStr;
+                int redirects = 0;
+                while (redirects < 6) {
+                    URL url = new URL(currentUrl);
+                    conn = (HttpURLConnection) url.openConnection();
+                    conn.setInstanceFollowRedirects(false);
+                    conn.setConnectTimeout(10000);
+                    conn.setReadTimeout(15000);
+                    conn.setRequestProperty("Accept", "application/json");
+                    int code = conn.getResponseCode();
+                    if (
+                        code == HttpURLConnection.HTTP_MOVED_TEMP ||
+                        code == HttpURLConnection.HTTP_MOVED_PERM ||
+                        code == HttpURLConnection.HTTP_SEE_OTHER ||
+                        code == 307 ||
+                        code == 308
+                    ) {
+                        String next = conn.getHeaderField("Location");
+                        conn.disconnect();
+                        if (next == null || next.isEmpty()) {
+                            call.reject("Empty redirect target while fetching manifest");
+                            return;
+                        }
+                        currentUrl = next;
+                        redirects++;
+                        continue;
+                    }
+                    break;
+                }
+
+                if (conn == null || conn.getResponseCode() < 200 || conn.getResponseCode() >= 300) {
+                    int status = conn != null ? conn.getResponseCode() : -1;
+                    call.reject("Manifest fetch failed with HTTP status " + status);
+                    return;
+                }
+
+                try (InputStream in = conn.getInputStream()) {
+                    byte[] raw = in.readAllBytes();
+                    String jsonText = new String(raw, "UTF-8");
+                    JSObject ret = new JSObject(jsonText);
+                    call.resolve(ret);
+                }
+            } catch (Exception e) {
+                call.reject("Manifest fetch failed: " + e.getMessage(), e);
+            } finally {
+                if (conn != null) {
+                    conn.disconnect();
+                }
+            }
+        }).start();
+    }
+
+    @PluginMethod
     public void downloadAndInstallApk(PluginCall call) {
         final String urlStr = call.getString("url", "");
         if (urlStr == null || !urlStr.startsWith(ALLOWED_PREFIX)) {

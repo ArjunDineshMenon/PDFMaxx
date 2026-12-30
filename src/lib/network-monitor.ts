@@ -33,8 +33,10 @@ function classifyUrl(
   const isUpdateCheck =
     !isLocal &&
     method.toUpperCase() === 'GET' &&
-    resolved.hostname === 'github.com' &&
-    resolved.pathname.startsWith('/ArjunDineshMenon/PDFMaxx/releases/');
+    ((resolved.hostname === 'github.com' &&
+      resolved.pathname.startsWith('/ArjunDineshMenon/PDFMaxx/releases/')) ||
+      (resolved.hostname === 'api.github.com' &&
+        resolved.pathname.startsWith('/repos/ArjunDineshMenon/PDFMaxx/releases')));
   return { isLocal, isUpdateCheck, pathname: resolved.pathname };
 }
 

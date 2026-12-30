@@ -7,13 +7,15 @@ import type { AvailableAppUpdate } from '@/store/useAppStore';
 export const CURRENT_APP_VERSION = (process.env.NEXT_PUBLIC_APP_VERSION || '2.0.0').replace(/^v/i, '');
 export const UPDATE_MANIFEST_URL =
   'https://github.com/ArjunDineshMenon/PDFMaxx/releases/latest/download/version.json';
+export const GITHUB_RELEASES_API_URL =
+  'https://api.github.com/repos/ArjunDineshMenon/PDFMaxx/releases/latest';
 export const FALLBACK_ANDROID_APK_URL =
   'https://github.com/ArjunDineshMenon/PDFMaxx/releases/latest/download/pdfmaxx.apk';
 
 const AUTO_UPDATE_KEY = 'pdfmaxx_auto_update_check';
 const SKIP_VERSION_KEY = 'pdfmaxx_skip_update_version';
 const LAST_CHECK_KEY = 'pdfmaxx_last_update_check_ts';
-const CHECK_COOLDOWN_MS = 12 * 60 * 60 * 1000;
+const CHECK_COOLDOWN_MS = 15 * 60 * 1000;
 
 interface ReleaseManifest {
   version: string;
@@ -40,6 +42,7 @@ interface TauriUpdateLike {
 interface AndroidAppUpdaterPlugin {
   downloadAndInstallApk: (opts: { url: string; version: string }) => Promise<{ started?: boolean; status?: string }>;
   getAppVersionCode: () => Promise<{ versionCode: number; versionName: string }>;
+  fetchUpdateManifest: (opts: { url: string }) => Promise<ReleaseManifest>;
 }
 
 const AndroidAppUpdater = registerPlugin<AndroidAppUpdaterPlugin>('AppUpdater');
@@ -127,9 +130,63 @@ function recordLastCheckTimestamp(now = Date.now()): void {
   }
 }
 
+async function fetchReleaseManifest(): Promise<ReleaseManifest | null> {
+  // 1. On Capacitor Android, fetch natively via Java HttpURLConnection to bypass WebView CORS on GitHub redirects.
+  if (isNativeMobile()) {
+    try {
+      const nativeManifest = await AndroidAppUpdater.fetchUpdateManifest({ url: UPDATE_MANIFEST_URL });
+      if (nativeManifest?.version) return nativeManifest;
+    } catch (err) {
+      console.warn('Native Android manifest fetch failed, trying GitHub Releases API:', err);
+    }
+  }
+
+  // 2. Try CORS-enabled GitHub Releases REST API (works from WebView, Tauri fallback, and browser).
+  try {
+    const apiRes = await fetch(GITHUB_RELEASES_API_URL, {
+      method: 'GET',
+      cache: 'no-store',
+      headers: { Accept: 'application/vnd.github+json' },
+    });
+    if (apiRes.ok) {
+      const release = (await apiRes.json()) as {
+        tag_name?: string;
+        body?: string;
+        published_at?: string;
+        assets?: Array<{ name?: string; browser_download_url?: string }>;
+      };
+      if (release?.tag_name) {
+        const version = release.tag_name.replace(/^v/i, '');
+        const findAsset = (name: string) =>
+          release.assets?.find((a) => (a.name || '').toLowerCase() === name.toLowerCase())?.browser_download_url;
+        return {
+          version,
+          tag: release.tag_name,
+          releasedAt: release.published_at,
+          notes: release.body || `PDFMaxx ${release.tag_name} is available.`,
+          androidUrl: findAsset('pdfmaxx.apk') || FALLBACK_ANDROID_APK_URL,
+          windowsUrl: findAsset('pdfmaxx-setup.exe'),
+          windowsPortableUrl: findAsset('pdfmaxx.exe'),
+        };
+      }
+    }
+  } catch {
+    // Fall through to direct manifest fetch
+  }
+
+  // 3. Direct version.json fallback (e.g., same-origin or non-CORS environments / unit tests).
+  const res = await fetch(UPDATE_MANIFEST_URL, {
+    method: 'GET',
+    cache: 'no-store',
+  });
+  if (!res.ok) return null;
+  const manifest = (await res.json()) as ReleaseManifest;
+  return manifest?.version ? manifest : null;
+}
+
 /**
  * Checks GitHub Releases (`latest`) for a newer tagged PDFMaxx release.
- * Desktop uses Tauri's signed updater first; Android & fallback read `version.json`.
+ * Desktop uses Tauri's signed updater first; Android & fallback read native manifest / GitHub API.
  */
 export async function checkForAppUpdate(options?: {
   force?: boolean;
@@ -141,12 +198,11 @@ export async function checkForAppUpdate(options?: {
     if (shouldThrottleBackgroundCheck()) return null;
   }
 
-  recordLastCheckTimestamp();
-
   if (isTauriDesktop()) {
     try {
       const { check } = await import('@tauri-apps/plugin-updater');
       const update = (await check({ timeout: 10000 })) as TauriUpdateLike | null;
+      recordLastCheckTimestamp();
       if (update && compareSemver(update.version, update.currentVersion || CURRENT_APP_VERSION) > 0) {
         if (!force && getSkippedUpdateVersion() === update.version) {
           await update.close?.().catch(() => {});
@@ -167,15 +223,9 @@ export async function checkForAppUpdate(options?: {
     }
   }
 
-  const res = await fetch(UPDATE_MANIFEST_URL, {
-    method: 'GET',
-    cache: 'no-store',
-  });
-  if (!res.ok) {
-    return null;
-  }
-  const manifest = (await res.json()) as ReleaseManifest;
+  const manifest = await fetchReleaseManifest();
   if (!manifest?.version) return null;
+  recordLastCheckTimestamp();
 
   let localVersion = CURRENT_APP_VERSION;
   let androidBuildNewer = false;

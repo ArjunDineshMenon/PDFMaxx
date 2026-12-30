@@ -38,6 +38,8 @@ export function Header() {
   const setSelectedCategory = useAppStore((s) => s.setSelectedCategory);
   const vaultEntries = useAppStore((s) => s.vaultEntries);
   const setVaultOpen = useAppStore((s) => s.setVaultOpen);
+  const availableUpdate = useAppStore((s) => s.availableUpdate);
+  const setUpdateModalOpen = useAppStore((s) => s.setUpdateModalOpen);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
   const mobileSearchInputRef = useRef<HTMLInputElement>(null);
@@ -164,6 +166,23 @@ export function Header() {
                       <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-brand-red text-pure-white">
                         {vaultEntries.length}
                       </span>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setUpdateModalOpen(true)}
+                    aria-label="App updates"
+                    title={availableUpdate ? `Update v${availableUpdate.latestVersion} available` : 'App updates'}
+                    className={`pressable relative inline-flex items-center justify-center w-8 h-8 rounded border ${
+                      availableUpdate
+                        ? 'bg-brand-red text-pure-white border-brand-red'
+                        : 'bg-light-surface text-light-on-surface border-light-outline-variant dark:bg-dark-surface-container-low dark:text-dark-on-surface dark:border-dark-outline-variant'
+                    }`}
+                  >
+                    <span className="material-symbols-outlined text-[17px]" aria-hidden="true">system_update</span>
+                    {availableUpdate && (
+                      <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-400 border border-white" />
                     )}
                   </button>
 
@@ -334,6 +353,23 @@ export function Header() {
                   </button>
                 )}
               </>
+            )}
+
+            {!isWebsiteOnly && (
+              <button
+                type="button"
+                onClick={() => setUpdateModalOpen(true)}
+                aria-label="App updates"
+                title={availableUpdate ? `Update v${availableUpdate.latestVersion} available` : 'Check for updates'}
+                className={`pressable relative inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border font-label text-xs sm:text-sm font-semibold transition-colors ${
+                  availableUpdate
+                    ? 'bg-brand-red text-pure-white border-brand-red'
+                    : 'bg-light-surface text-light-on-surface border-light-outline-variant hover:border-light-on-surface dark:bg-dark-surface-container-low dark:text-dark-on-surface dark:border-dark-outline-variant dark:hover:border-dark-on-surface'
+                }`}
+              >
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">system_update</span>
+                <span>{availableUpdate ? 'Update Available' : 'Updates'}</span>
+              </button>
             )}
 
             <button

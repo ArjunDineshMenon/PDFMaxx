@@ -12,14 +12,15 @@ export function Footer() {
   const showToast = useAppStore((s) => s.showToast);
 
   const handleManualUpdateCheck = async () => {
+    setUpdateModalOpen(true);
     if (checking) return;
     setChecking(true);
     try {
       const update = await checkForAppUpdate({ force: true });
       if (update) {
         setAvailableUpdate(update);
-        setUpdateModalOpen(true);
       } else {
+        setAvailableUpdate(null);
         showToast(`You're up to date (v${CURRENT_APP_VERSION})`, '#10B981');
       }
     } catch {
