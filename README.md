@@ -23,7 +23,7 @@
 
 ---
 
-## ⬇️ Download & Run
+## ⬇️ Download & Run!
 
 ### Direct Download Links:
 
