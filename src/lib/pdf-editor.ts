@@ -6,7 +6,7 @@
  * smooth pinch-to-zoom & pan on mobile, and Ctrl+Wheel zoom on desktop.
  */
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, PDFPageProxy, PageViewport, RenderTask } from 'pdfjs-dist';
-import { fontFamilyToCss, layoutText } from './editor-text';
+import { activeSource, editorFontCss, hasFontProgram, layoutText, rememberFont, sourceProgram, type SourceFont } from './editor-text';
 import { getPdfJs } from './libraries';
 import { getPdfDocumentInit } from './pdf-engine';
 import { useAppStore, type UploadedFileItem } from '@/store/useAppStore';
@@ -39,6 +39,8 @@ export interface PdfAnnotation {
   id: string;
   type: string;
   origId?: string;
+  sourceFont?: SourceFont;
+  overrideFont?: boolean;
   mask?: Readonly<{ x: number; y: number; w: number; h: number }>;
   x?: number;
   y?: number;
@@ -70,6 +72,7 @@ export interface TextBlock {
   w: number;
   h: number;
   fontSize: number;
+  sourceFont?: SourceFont;
   fontFamily: PdfFontFamily;
   bold: boolean;
   italic: boolean;
@@ -84,6 +87,7 @@ export interface RawTextItem {
   w: number;
   h: number;
   fontSize: number;
+  sourceFont?: SourceFont;
   fontFamily: PdfFontFamily;
   bold: boolean;
   italic: boolean;
@@ -399,7 +403,7 @@ export function mergeRawTextItemsToBlocks(rawItems: RawTextItem[], pageNumber: n
       const sameLine = Math.abs(cur.baselineY - it.baselineY) <= baselineTol;
       const similarSize = maxFs / Math.max(0.5, minFs) <= 1.2;
       const sameStyle =
-        cur.fontFamily === it.fontFamily && cur.bold === it.bold && cur.italic === it.italic;
+        cur.sourceFont === it.sourceFont && cur.fontFamily === it.fontFamily && cur.bold === it.bold && cur.italic === it.italic;
       const closeEnough = gap >= -minFs * 0.35 && gap <= it.fontSize * 1.4;
 
       if (sameLine && similarSize && sameStyle && closeEnough) {
@@ -427,6 +431,7 @@ export function mergeRawTextItemsToBlocks(rawItems: RawTextItem[], pageNumber: n
       w: it.w,
       h: it.h,
       fontSize: roundTo(clamp(it.fontSize, MIN_FONT_SIZE, MAX_FONT_SIZE), 1),
+      sourceFont: it.sourceFont,
       fontFamily: it.fontFamily,
       bold: it.bold,
       italic: it.italic,
@@ -468,12 +473,25 @@ export function createReplaceTextAnnotation(
     h,
     bgColor: normalizeHexColor(bgColor, '#FFFFFF'),
     text: blk.text,
+    sourceFont: blk.sourceFont,
     fontFamily: blk.fontFamily,
     fontSize,
     bold: blk.bold,
     italic: blk.italic,
     color: normalizeHexColor(fgColor, '#0F172A'),
   };
+}
+
+// Reopening the editor gives embedded browser faces new PDF.js names.
+// Refresh restored history entries as well as the initially visible edits.
+function refreshSourceFonts() {
+  const anns = editorState.annotationsByPage[editorState.currentPage];
+  if (!anns?.length) return;
+  const sources = new Map(editorState.existingTextBlocks.map(block => [block.id, block.sourceFont]));
+  for (const ann of anns) {
+    const source = ann.origId && sources.get(ann.origId);
+    if (source && ann.sourceFont?.name === source.name) ann.sourceFont = source;
+  }
 }
 
 function getPageAnns(pageNum = editorState.currentPage): PdfAnnotation[] {
@@ -605,33 +623,42 @@ function sampleBlockColors(blk: TextBlock): { bgColor: string; fgColor: string }
   }
 }
 
-async function extractClickableTextBlocks(
+const pageBlocks = new WeakMap<PDFPageProxy, TextBlock[]>();
+const fontSources = new WeakMap<object, SourceFont>();
+
+export async function extractClickableTextBlocks(
   page: PDFPageProxy,
   baseVp: PageViewport,
   pdfjsLib: typeof import('pdfjs-dist')
 ): Promise<TextBlock[]> {
   try {
+    const previous = pageBlocks.get(page);
+    if (previous) return previous;
     const textContent = await page.getTextContent();
     const styles = (textContent.styles || {}) as Record<string, { fontFamily?: string } | undefined>;
-    const fontInfoCache = new Map<string, { fontFamily: PdfFontFamily; bold: boolean; italic: boolean }>();
+    const fontInfoCache = new Map<string, ReturnType<typeof classifyPdfFont> & { sourceFont?: SourceFont }>();
 
     const resolveFontInfo = (fontName: string | undefined) => {
       const key = fontName || '';
       const cached = fontInfoCache.get(key);
       if (cached) return cached;
 
-      let loadedName = '';
-      if (key) {
-        try {
-          const obj = page.commonObjs?.get(key) as { name?: string } | undefined;
-          if (obj?.name) loadedName = String(obj.name);
-        } catch {
-          // commonObjs.get throws if the font object hasn't resolved on this page
-        }
+      const obj = key && page.commonObjs?.has(key) ? page.commonObjs.get(key) as {
+        name?: string; loadedName?: string; data?: Uint8Array; missingFile?: boolean;
+      } : undefined;
+      const style = classifyPdfFont(key, styles[key]?.fontFamily, obj?.name);
+      let sourceFont = obj && fontSources.get(obj);
+      if (obj && !sourceFont) {
+        const data = obj.missingFile ? undefined : obj.data;
+        sourceFont = {
+          name: (obj.name || key).replace(/^[A-Z]{6}\+/, ''),
+          loadedName: obj.loadedName || key,
+          bold: style.bold, italic: style.italic,
+        };
+        if (data?.length) rememberFont(sourceFont, data);
+        fontSources.set(obj, sourceFont);
       }
-
-      const styleFontFamily = key ? styles[key]?.fontFamily : undefined;
-      const info = classifyPdfFont(key, styleFontFamily, loadedName);
+      const info = { ...style, sourceFont };
       fontInfoCache.set(key, info);
       return info;
     };
@@ -661,13 +688,16 @@ async function extractClickableTextBlocks(
         w,
         h: fontSize * 1.18,
         fontSize,
+        sourceFont: fontInfo.sourceFont,
         fontFamily: fontInfo.fontFamily,
         bold: fontInfo.bold,
         italic: fontInfo.italic,
       });
     }
 
-    return mergeRawTextItemsToBlocks(raw, page.pageNumber);
+    const blocks = mergeRawTextItemsToBlocks(raw, page.pageNumber);
+    pageBlocks.set(page, blocks);
+    return blocks;
   } catch {
     return [];
   }
@@ -736,6 +766,13 @@ function shouldUseMobileEditBar(ann: PdfAnnotation): boolean {
   return (ann.fontSize || 14) * editorState.zoom < 18 || window.innerWidth < 768;
 }
 
+function applyTextFace(element: HTMLElement, ann: PdfAnnotation) {
+  element.style.fontFamily = editorFontCss(ann);
+  element.style.fontSynthesis = sourceProgram(ann) ? 'none' : '';
+  element.style.fontWeight = ann.bold ? '700' : '400';
+  element.style.fontStyle = ann.italic ? 'italic' : 'normal';
+}
+
 function showMobileTextBar(ann: PdfAnnotation | null) {
   const bar = document.getElementById('pdfEdMobileTextBar');
   const input = document.getElementById('pdfEdMobileTextInput') as HTMLTextAreaElement | null;
@@ -749,6 +786,7 @@ function showMobileTextBar(ann: PdfAnnotation | null) {
     return;
   }
 
+  applyTextFace(input, ann);
   bar.classList.remove('hidden');
   bar.classList.add('flex');
   if (document.activeElement !== input) {
@@ -756,7 +794,7 @@ function showMobileTextBar(ann: PdfAnnotation | null) {
   }
   if (meta) {
     const styleBits = [
-      ann.fontFamily || 'Helvetica',
+      activeSource(ann)?.name || ann.fontFamily || 'Helvetica',
       `${roundTo(ann.fontSize || 14, 1)}pt`,
       ann.bold ? 'B' : '',
       ann.italic ? 'I' : '',
@@ -944,9 +982,9 @@ function updateVectorDomElements(ann: PdfAnnotation) {
   }
 }
 
-function fitTextHeight(ann: PdfAnnotation) {
+function fitTextHeight(ann: PdfAnnotation, lines = layoutText(ann)) {
   if (ann.type !== 'text' && ann.type !== 'replace-text') return;
-  const required = layoutText(ann).length * (ann.fontSize || 14) * 1.15;
+  const required = lines.length * (ann.fontSize || 14) * 1.15;
   ann.h = Math.max(ann.h || 0, required);
 }
 
@@ -956,17 +994,16 @@ function updateLiveTextPreview(ann: PdfAnnotation) {
   const textEl = box.querySelector('[data-ann-text="1"]') as HTMLElement | HTMLTextAreaElement | null;
   const z = editorState.zoom;
   if (textEl) {
+    const lines = layoutText(ann);
     if (textEl instanceof HTMLTextAreaElement) {
       if (textEl.value !== (ann.text || '')) textEl.value = ann.text || '';
     } else {
-      textEl.textContent = layoutText(ann).join('\n');
+      textEl.textContent = lines.join('\n');
     }
-    textEl.style.fontFamily = fontFamilyToCss(ann.fontFamily);
+    applyTextFace(textEl, ann);
     textEl.style.fontSize = `${(ann.fontSize || 14) * z}px`;
-    textEl.style.fontWeight = ann.bold ? '700' : '400';
-    textEl.style.fontStyle = ann.italic ? 'italic' : 'normal';
     textEl.style.color = ann.color || '#1E293B';
-    fitTextHeight(ann);
+    fitTextHeight(ann, lines);
     box.style.height = `${(ann.h || 0) * z}px`;
     if (textEl.scrollHeight > box.clientHeight + 2) {
       ann.h = Math.max(ann.h || (ann.fontSize || 14) * 1.18, Math.ceil(textEl.scrollHeight / z) + 2);
@@ -975,8 +1012,10 @@ function updateLiveTextPreview(ann: PdfAnnotation) {
   }
   const meta = document.getElementById('pdfEdMobileTextMeta');
   if (meta && editorState.editingTextId === ann.id) {
+    const input = document.getElementById('pdfEdMobileTextInput');
+    if (input) applyTextFace(input, ann);
     meta.textContent = [
-      ann.fontFamily || 'Helvetica',
+      activeSource(ann)?.name || ann.fontFamily || 'Helvetica',
       `${roundTo(ann.fontSize || 14, 1)}pt`,
       ann.bold ? 'B' : '',
       ann.italic ? 'I' : '',
@@ -1670,7 +1709,7 @@ const PdfEditor = {
     try {
       const pdfjsLib = await getPdfJs();
       if (session !== currentSession) return;
-      const loadingTask = pdfjsLib.getDocument(getPdfDocumentInit(fileObj.bytes));
+      const loadingTask = pdfjsLib.getDocument({ ...getPdfDocumentInit(fileObj.bytes), fontExtraProperties: true });
       editorState.loadingTask = loadingTask;
       const doc = await loadingTask.promise;
       if (session !== currentSession) return;
@@ -1909,6 +1948,7 @@ const PdfEditor = {
         const blocks = await extractClickableTextBlocks(page, baseVp, pdfjsLib);
         if (myToken !== editorState.renderToken) return;
         editorState.existingTextBlocks = blocks;
+        refreshSourceFonts();
       }
 
       const pageCounter = document.getElementById('pdfEdPageCounter');
@@ -1952,7 +1992,17 @@ const PdfEditor = {
     const italicBtn = document.getElementById('pdfEdItalicBtn');
     const delBtn = document.getElementById('pdfEdDeleteSelectedBtn');
 
-    if (ff) ff.value = (sel?.fontFamily || editorState.style.fontFamily || 'Helvetica') as string;
+    if (ff) {
+      let original = ff.querySelector<HTMLOptionElement>('option[value="original"]');
+      if (sel?.sourceFont && hasFontProgram(sel.sourceFont)) {
+        if (!original) {
+          original = new Option('', 'original');
+          ff.prepend(original);
+        }
+        original.text = sel.sourceFont.name;
+      } else original?.remove();
+      ff.value = sel && sourceProgram(sel) ? 'original' : sel?.fontFamily || editorState.style.fontFamily;
+    }
     if (fs && document.activeElement !== fs) {
       const fSize = sel?.fontSize ?? editorState.style.fontSize;
       fs.value = String(roundTo(fSize, 1));
@@ -1976,6 +2026,14 @@ const PdfEditor = {
       : undefined;
 
     if (sel) {
+      if (prop === 'fontFamily' && sel.sourceFont) {
+        sel.overrideFont = val !== 'original';
+        if (!sel.overrideFont) {
+          sel.bold = sel.sourceFont.bold;
+          sel.italic = sel.sourceFont.italic;
+          val = classifyPdfFont(sel.sourceFont.name).fontFamily;
+        }
+      }
       (sel as unknown as Record<string, unknown>)[prop] = val;
       // Only update global default style when NOT tweaking a tiny replace-text block
       if (sel.type !== 'replace-text' || prop === 'color') {
@@ -2044,6 +2102,7 @@ const PdfEditor = {
     showMobileTextBar(null);
     editorState.historyIndex--;
     editorState.annotationsByPage = cloneAnnotations(editorState.history[editorState.historyIndex]);
+    refreshSourceFonts();
     editorState.selectedId = null;
     updateUndoRedoButtons();
     this.syncStyleToolbar();
@@ -2058,6 +2117,7 @@ const PdfEditor = {
     showMobileTextBar(null);
     editorState.historyIndex++;
     editorState.annotationsByPage = cloneAnnotations(editorState.history[editorState.historyIndex]);
+    refreshSourceFonts();
     editorState.selectedId = null;
     updateUndoRedoButtons();
     this.syncStyleToolbar();
@@ -2090,7 +2150,7 @@ const PdfEditor = {
       if (editorState.activeTool === 'edit-text') {
         hit.className =
           'absolute border border-dashed border-violet-500/50 bg-violet-500/5 hover:bg-violet-500/18 hover:border-violet-600 cursor-text transition-colors rounded-[2px]';
-        hit.title = `${blk.fontFamily} ${roundTo(blk.fontSize, 1)}pt — Tap to edit: ${blk.text}`;
+        hit.title = `${blk.sourceFont?.name || blk.fontFamily} ${roundTo(blk.fontSize, 1)}pt — Tap to edit: ${blk.text}`;
         hit.style.touchAction = 'pan-x pan-y';
 
         // Use click-style activation with movement threshold so finger scrolling never opens text edits!
@@ -2117,7 +2177,7 @@ const PdfEditor = {
       } else {
         hit.className =
           'absolute hover:outline hover:outline-1 hover:outline-dashed hover:outline-violet-400 cursor-text rounded-[2px]';
-        hit.title = `Double-click or double-tap to edit (${blk.fontFamily} ${roundTo(blk.fontSize, 1)}pt)`;
+        hit.title = `Double-click or double-tap to edit (${blk.sourceFont?.name || blk.fontFamily} ${roundTo(blk.fontSize, 1)}pt)`;
         hit.style.touchAction = 'pan-x pan-y';
         hit.addEventListener('dblclick', (e) => {
           if (editorState.editingTextId) return;
@@ -2252,12 +2312,10 @@ const PdfEditor = {
           ta.value = ann.text || '';
           ta.className =
             'w-full h-full resize-none bg-transparent outline outline-2 outline-violet-600 rounded-[2px] p-0 m-0 border-0 shadow-none';
-          ta.style.fontFamily = fontFamilyToCss(ann.fontFamily);
+          applyTextFace(ta, ann);
           ta.style.fontSize = `${fPx}px`;
           ta.style.lineHeight = '1.15';
           ta.style.display = 'block';
-          ta.style.fontWeight = ann.bold ? '700' : '400';
-          ta.style.fontStyle = ann.italic ? 'italic' : 'normal';
           ta.style.color = ann.color || '#1E293B';
           ta.style.paddingLeft = `${z}px`;
           ta.style.overflow = 'auto';
@@ -2302,11 +2360,9 @@ const PdfEditor = {
           span.setAttribute('data-ann-text', '1');
           span.textContent = layoutText(ann).join('\n');
           span.className = 'w-full h-full overflow-hidden whitespace-pre select-none';
-          span.style.fontFamily = fontFamilyToCss(ann.fontFamily);
+          applyTextFace(span, ann);
           span.style.fontSize = `${fPx}px`;
           span.style.lineHeight = '1.15';
-          span.style.fontWeight = ann.bold ? '700' : '400';
-          span.style.fontStyle = ann.italic ? 'italic' : 'normal';
           span.style.color = ann.color || '#1E293B';
           span.style.paddingLeft = `${z}px`;
           box.appendChild(span);
@@ -2445,7 +2501,8 @@ const PdfEditor = {
     if (idx !== -1) {
       const ann = anns[idx];
       const isNew = !editorState.history[editorState.historyIndex]?.[editorState.currentPage]?.some(a => a.id === ann.id);
-      if (isNew && origSnap && JSON.stringify(ann) === JSON.stringify(origSnap)) {
+      const unchanged = origSnap && JSON.stringify(ann) === JSON.stringify(origSnap);
+      if (isNew && unchanged) {
         // Opening a text block for inspection must leave the original PDF untouched.
         anns.splice(idx, 1);
         editorState.selectedId = null;
@@ -2453,7 +2510,7 @@ const PdfEditor = {
         anns.splice(idx, 1);
         editorState.selectedId = null;
         changed = true;
-      } else if (!origSnap || JSON.stringify(ann) !== JSON.stringify(origSnap)) {
+      } else if (!unchanged) {
         changed = true;
       }
     }

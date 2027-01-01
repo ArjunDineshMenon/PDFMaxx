@@ -20,7 +20,7 @@ import {
   renderPdfPageToJpeg,
   type PdfBookmarkSection,
 } from './pdf-engine';
-import { layoutText, renderTextLine } from './editor-text';
+import { layoutText, measureTextWidth, renderTextLine, sourceProgram } from './editor-text';
 import type { ToolDefinition } from './tools-config';
 import type { FormFieldItem, OutputResult, UploadedFileItem } from '@/store/useAppStore';
 
@@ -1664,6 +1664,33 @@ ${pagesHtml.join('\n')}
       let copyPtr = 0;
       let redactedCount = 0;
 
+      // Reuse the same font and coverage lookup across pages of this output.
+      const fontCache = new Map<string | Uint8Array, typeof fontReg | null>([
+        [StandardFonts.Helvetica, fontReg], [StandardFonts.HelveticaBold, fontBold],
+      ]);
+      const coverage = new Map<typeof fontReg, Set<number>>();
+      const supports = (font: typeof fontReg, char: string) => {
+        let codes = coverage.get(font);
+        if (!codes) {
+          codes = new Set(font.getCharacterSet());
+          coverage.set(font, codes);
+        }
+        return codes.has(char.codePointAt(0)!);
+      };
+      const getSourceFont = async (data: Uint8Array) => {
+        if (!fontCache.has(data)) {
+          try {
+            const { default: fontkit } = await import('@pdf-lib/fontkit');
+            outDoc.registerFontkit(fontkit);
+            fontCache.set(data, await outDoc.embedFont(data, { subset: true }));
+          } catch {
+            // Some Type 1 conversions cannot be embedded by fontkit.
+            fontCache.set(data, null);
+          }
+        }
+        return fontCache.get(data);
+      };
+
       for (let i = 0; i < activeMeta.length; i++) {
         const meta = activeMeta[i];
         const page = meta.isBlank ? outDoc.addPage([612, 792]) : copiedPages[copyPtr++];
@@ -1690,15 +1717,6 @@ ${pagesHtml.join('\n')}
               : angle === 270 ? concatTransformationMatrix(0, -1, 1, 0, x, y + h)
               : concatTransformationMatrix(1, 0, 0, 1, x, y);
             if (pageAnns.length) page.pushOperators(pushGraphicsState(), transform);
-            const fontCache = new Map<string, typeof fontReg>();
-            const getCachedFont = async (fontKey: string, stdFont: typeof StandardFonts[keyof typeof StandardFonts]) => {
-              const cached = fontCache.get(fontKey);
-              if (cached) return cached;
-              const embedded = await outDoc.embedFont(stdFont);
-              fontCache.set(fontKey, embedded);
-              return embedded;
-            };
-
             for (const ann of pageAnns) {
               const c = hexToPdfRgb(ann.color || '#1E293B', rgb);
               const ax = Number(ann.x ?? 0);
@@ -1717,50 +1735,56 @@ ${pagesHtml.join('\n')}
                   const mask = ann.mask ?? { x: ax, y: ay, w: aw, h: ah };
                   page.drawRectangle({ x: mask.x, y: height - mask.y - mask.h, width: mask.w, height: mask.h, color: bgColorPdf });
                 }
-                let chosenFont = fontReg;
-                if (ann.fontFamily === 'Times') {
-                  if (ann.bold && ann.italic) {
-                    chosenFont = await getCachedFont('TimesBI', StandardFonts.TimesRomanBoldItalic);
-                  } else if (ann.bold) {
-                    chosenFont = await getCachedFont('TimesB', StandardFonts.TimesRomanBold);
-                  } else if (ann.italic) {
-                    chosenFont = await getCachedFont('TimesI', StandardFonts.TimesRomanItalic);
-                  } else {
-                    chosenFont = await getCachedFont('TimesR', StandardFonts.TimesRoman);
-                  }
-                } else if (ann.fontFamily === 'Courier') {
-                  if (ann.bold && ann.italic) {
-                    chosenFont = await getCachedFont('CourierBI', StandardFonts.CourierBoldOblique);
-                  } else if (ann.bold) {
-                    chosenFont = await getCachedFont('CourierB', StandardFonts.CourierBold);
-                  } else if (ann.italic) {
-                    chosenFont = await getCachedFont('CourierI', StandardFonts.CourierOblique);
-                  } else {
-                    chosenFont = await getCachedFont('CourierR', StandardFonts.Courier);
-                  }
-                } else if (ann.bold && ann.italic) {
-                  chosenFont = await getCachedFont('HelvBI', StandardFonts.HelveticaBoldOblique);
-                } else if (ann.bold) {
-                  chosenFont = fontBold;
-                } else if (ann.italic) {
-                  chosenFont = await getCachedFont('HelvI', StandardFonts.HelveticaOblique);
-                }
-
+                const variants = ann.fontFamily === 'Times'
+                  ? [StandardFonts.TimesRoman, StandardFonts.TimesRomanBold, StandardFonts.TimesRomanItalic, StandardFonts.TimesRomanBoldItalic]
+                  : ann.fontFamily === 'Courier'
+                    ? [StandardFonts.Courier, StandardFonts.CourierBold, StandardFonts.CourierOblique, StandardFonts.CourierBoldOblique]
+                    : [StandardFonts.Helvetica, StandardFonts.HelveticaBold, StandardFonts.HelveticaOblique, StandardFonts.HelveticaBoldOblique];
+                const standard = variants[(ann.bold ? 1 : 0) + (ann.italic ? 2 : 0)];
+                const fallback = fontCache.get(standard) || await outDoc.embedFont(standard);
+                fontCache.set(standard, fallback);
+                const program = sourceProgram(ann);
+                const original = program && await getSourceFont(program);
                 const fSize = Math.max(2, Number(ann.fontSize || 14));
-                const textLines = layoutText(ann, typeof document === 'undefined'
-                  ? text => chosenFont.widthOfTextAtSize(text, fSize) : undefined);
-                const supported = new Set(chosenFont.getCharacterSet());
+
+                // A subset may contain only the letters used in the source PDF.
+                // Keep the original face on either side of any missing glyphs.
+                const runs = (line: string) => {
+                  const result: { font: typeof fontReg; text: string }[] = [];
+                  for (const char of line) {
+                    const font = original && supports(original, char) ? original : fallback;
+                    const last = result.at(-1);
+                    if (last?.font === font) last.text += char;
+                    else result.push({ font, text: char });
+                  }
+                  return result;
+                };
+                // The editor may already have released its browser font faces.
+                // Measure embedded text with the same font used to write it.
+                const needsCanvas = (text: string) => [...text].some(char => !supports(fallback, char));
+                const measure = (text: string) => runs(text).reduce((width, run) => {
+                  if (run.font === fallback && needsCanvas(run.text)) {
+                    return width + measureTextWidth({ ...ann, overrideFont: true }, run.text);
+                  }
+                  return width + run.font.widthOfTextAtSize(run.text, fSize);
+                }, 0);
+                const textLines = layoutText(ann, original || typeof document === 'undefined' ? measure : undefined);
                 let curY = height - ay - fSize * 0.86;
                 for (const line of textLines) {
-                  if ([...line].some(char => !supported.has(char.codePointAt(0)!))) {
-                    const rendered = renderTextLine(ann, line);
-                    const image = await outDoc.embedPng(rendered.png);
-                    page.drawImage(image, {
-                      x: ax, y: curY + 1.1 * fSize - rendered.height,
-                      width: rendered.width, height: rendered.height,
-                    });
-                  } else if (line) {
-                    page.drawText(line, { x: ax + 1, y: curY, size: fSize, font: chosenFont, color: c });
+                  let x = ax + 1;
+                  for (const { text, font } of runs(line)) {
+                    if (font === fallback && needsCanvas(text)) {
+                      const rendered = renderTextLine({ ...ann, overrideFont: true }, text);
+                      const image = await outDoc.embedPng(rendered.png);
+                      page.drawImage(image, {
+                        x: x - 1, y: curY + 1.1 * fSize - rendered.height,
+                        width: rendered.width, height: rendered.height,
+                      });
+                      x += rendered.advance;
+                    } else {
+                      page.drawText(text, { x, y: curY, size: fSize, font, color: c });
+                      x += font.widthOfTextAtSize(text, fSize);
+                    }
                   }
                   curY -= fSize * 1.15;
                 }

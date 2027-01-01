@@ -1,5 +1,41 @@
 import type { PdfAnnotation } from './pdf-editor';
 
+export interface SourceFont {
+  name: string;
+  loadedName: string;
+  bold: boolean;
+  italic: boolean;
+}
+
+// Keep binary data out of undo snapshots and JSON change detection. Annotation
+// clones share the same source descriptor even after PDF.js destroys the page.
+const programs = new WeakMap<SourceFont, Uint8Array>();
+
+export function hasFontProgram(source: SourceFont) {
+  return programs.has(source);
+}
+
+export function rememberFont(source: SourceFont, data: Uint8Array) {
+  programs.set(source, data);
+}
+
+export function activeSource(ann: PdfAnnotation) {
+  const source = ann.sourceFont;
+  return source && !ann.overrideFont && source.bold === !!ann.bold && source.italic === !!ann.italic
+    ? source : undefined;
+}
+
+export function sourceProgram(ann: PdfAnnotation) {
+  const source = activeSource(ann);
+  return source && programs.get(source);
+}
+
+export function editorFontCss(ann: PdfAnnotation) {
+  const fallback = fontFamilyToCss(ann.fontFamily);
+  const source = activeSource(ann);
+  return source && programs.has(source) ? `"${source.loadedName}", ${fallback}` : fallback;
+}
+
 export function fontFamilyToCss(family?: string) {
   if (family === 'Times') return '"Times New Roman", Times, serif';
   if (family === 'Courier') return '"Courier New", Courier, monospace';
@@ -7,11 +43,20 @@ export function fontFamilyToCss(family?: string) {
 }
 
 function canvasFont(ann: PdfAnnotation) {
+  // PDF.js registers each embedded face as normal, including bold and italic faces.
+  if (sourceProgram(ann)) return (ann.fontSize || 14) + 'px ' + editorFontCss(ann);
   return (ann.italic ? 'italic ' : '') + (ann.bold ? 'bold ' : '') +
-    (ann.fontSize || 14) + 'px ' + fontFamilyToCss(ann.fontFamily);
+    (ann.fontSize || 14) + 'px ' + editorFontCss(ann);
 }
 
 let metrics: CanvasRenderingContext2D | null = null;
+
+export function measureTextWidth(ann: PdfAnnotation, text: string) {
+  metrics ??= document.createElement('canvas').getContext('2d');
+  if (!metrics) throw new Error('Could not measure text for PDF export.');
+  metrics.font = canvasFont(ann);
+  return metrics.measureText(text).width;
+}
 
 // Measure at document size so zoom and device pixel ratio cannot change line breaks.
 export function layoutText(ann: PdfAnnotation, measure?: (text: string) => number): string[] {
@@ -28,6 +73,10 @@ export function layoutText(ann: PdfAnnotation, measure?: (text: string) => numbe
   const width = Math.max(1, ann.w - 1);
   const lines: string[] = [];
   for (const paragraph of paragraphs) {
+    if (measure(paragraph) <= width) {
+      lines.push(paragraph);
+      continue;
+    }
     let line = '';
     for (const token of paragraph.match(/\S+| +/g) || []) {
       if (measure(line + token) <= width) {
@@ -39,6 +88,10 @@ export function layoutText(ann: PdfAnnotation, measure?: (text: string) => numbe
         line = '';
       }
       if (!token.trim()) continue;
+      if (measure(token) <= width) {
+        line = token;
+        continue;
+      }
       for (const char of token) {
         if (line && measure(line + char) > width) {
           lines.push(line);
@@ -61,7 +114,8 @@ export function renderTextLine(ann: PdfAnnotation, text: string) {
   if (!ctx) throw new Error('Could not render text for PDF export.');
   ctx.font = canvasFont(ann);
   const size = ann.fontSize || 14;
-  const width = Math.ceil(ctx.measureText(text).width) + 2;
+  const advance = ctx.measureText(text).width;
+  const width = Math.ceil(advance) + 2;
   const height = Math.ceil(size * 1.6);
   const scale = Math.min(4, 4096 / width);
   canvas.width = Math.ceil(width * scale);
@@ -70,5 +124,5 @@ export function renderTextLine(ann: PdfAnnotation, text: string) {
   ctx.font = canvasFont(ann);
   ctx.fillStyle = ann.color || '#1E293B';
   ctx.fillText(text, 1, size * 1.1);
-  return { png: canvas.toDataURL('image/png'), width, height };
+  return { png: canvas.toDataURL('image/png'), width, height, advance };
 }
